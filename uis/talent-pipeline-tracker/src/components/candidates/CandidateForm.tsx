@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
-import { ApiError, createCandidate } from "@/lib/api/client";
+import { useRouter } from "next/navigation";
+import { ApiError, createCandidate, replaceCandidate } from "@/lib/api/client";
 import {
   EMPTY_CANDIDATE_FORM,
   candidateToFormValues,
@@ -28,7 +29,8 @@ function apiErrorMessage(error: unknown): string {
 }
 
 export default function CandidateForm({ candidate }: { candidate?: CandidateRecord }) {
-  const isDraftEdit = Boolean(candidate);
+  const isEdit = Boolean(candidate);
+  const router = useRouter();
   const [values, setValues] = useState<CandidateFormValues>(() =>
     candidate ? candidateToFormValues(candidate) : { ...EMPTY_CANDIDATE_FORM },
   );
@@ -46,8 +48,6 @@ export default function CandidateForm({ candidate }: { candidate?: CandidateReco
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    // PUT replacement behavior is not verified; never issue a real write from edit mode.
-    if (isDraftEdit) return;
     if (submissionLock.current) return;
 
     const validationErrors = validateCandidateForm(values);
@@ -62,8 +62,15 @@ export default function CandidateForm({ candidate }: { candidate?: CandidateReco
     setIsSubmitting(true);
     try {
       const payload = toCandidateCreate(values);
-      const savedRecord = await createCandidate(payload);
-      setCreatedRecord(savedRecord);
+      if (candidate) {
+        await replaceCandidate(candidate.id, payload);
+        setApiError(null);
+        router.replace(`/candidates/${encodeURIComponent(candidate.id)}`);
+        router.refresh();
+      } else {
+        const savedRecord = await createCandidate(payload);
+        setCreatedRecord(savedRecord);
+      }
     } catch (error: unknown) {
       setApiError(apiErrorMessage(error));
     } finally {
@@ -94,19 +101,13 @@ export default function CandidateForm({ candidate }: { candidate?: CandidateReco
   return (
     <section className="mt-7 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-8">
       <div className="mb-6">
-        <h1 className="text-2xl font-semibold tracking-tight text-slate-950">{isDraftEdit ? "Editar datos generales" : "Registrar candidatura"}</h1>
+        <h1 className="text-2xl font-semibold tracking-tight text-slate-950">{isEdit ? "Editar datos generales" : "Registrar candidatura"}</h1>
         <p className="mt-2 text-sm leading-6 text-slate-700">
-          {isDraftEdit
-            ? "Puedes preparar cambios en los datos generales. Este borrador no se envía ni modifica la candidatura."
+          {isEdit
+            ? "Actualiza los datos generales de la candidatura. El estado, la etapa y las notas se conservan."
             : "Completa los datos de la candidatura. Los campos marcados como obligatorios se validan antes de enviarse."}
         </p>
       </div>
-
-      {isDraftEdit && (
-        <div role="status" className="mb-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
-          <strong>Guardado deshabilitado por seguridad.</strong> La API documenta PUT como reemplazo, pero no confirma que conserve el estado, la etapa ni las notas. No se enviará ninguna solicitud de escritura desde esta pantalla.
-        </div>
-      )}
 
       <form noValidate onSubmit={handleSubmit} aria-busy={isSubmitting}>
         <div className="grid gap-5 sm:grid-cols-2">
@@ -137,17 +138,10 @@ export default function CandidateForm({ candidate }: { candidate?: CandidateReco
 
         <div className="mt-7 flex flex-col-reverse gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:justify-end">
           <Link href={candidate ? `/candidates/${encodeURIComponent(candidate.id)}` : "/"} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50">{candidate ? "Cancelar y volver al detalle" : "Volver al listado"}</Link>
-          {isDraftEdit ? (
-            <button type="button" disabled aria-describedby="edit-save-blocked" className="min-h-11 rounded-lg bg-slate-400 px-5 py-2 text-sm font-semibold text-white disabled:cursor-not-allowed">
-              Guardado no disponible
-            </button>
-          ) : (
-            <button type="submit" disabled={isSubmitting} className="min-h-11 rounded-lg bg-emerald-800 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-900 disabled:cursor-not-allowed disabled:opacity-60">
-              {isSubmitting ? "Registrando…" : "Registrar candidatura"}
-            </button>
-          )}
+          <button type="submit" disabled={isSubmitting} className="min-h-11 rounded-lg bg-emerald-800 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-900 disabled:cursor-not-allowed disabled:opacity-60">
+            {isSubmitting ? (isEdit ? "Guardando…" : "Registrando…") : (isEdit ? "Guardar cambios" : "Registrar candidatura")}
+          </button>
         </div>
-        {isDraftEdit && <p id="edit-save-blocked" className="mt-3 text-right text-sm text-slate-600">Los cambios son solo un borrador local y se perderán al salir.</p>}
       </form>
     </section>
   );

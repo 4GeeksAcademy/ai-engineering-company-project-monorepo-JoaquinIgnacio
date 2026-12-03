@@ -4,6 +4,7 @@ import type {
   CandidateStatus,
   CandidateQuery,
   CandidateCreate,
+  CandidateReplace,
   CandidateRecord,
   NoteCreate,
   NotesResponse,
@@ -171,6 +172,14 @@ export function deleteRecordNote(id: string, noteId: string): Promise<void> {
 export function createCandidate(candidate: CandidateCreate): Promise<CandidateRecord> {
   return request<CandidateRecord>("/records", {
     method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(candidate),
+  });
+}
+
+export function replaceCandidate(id: string, candidate: CandidateReplace): Promise<CandidateRecord> {
+  return request<CandidateRecord>(`/records/${encodeURIComponent(id)}`, {
+    method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(candidate),
   });

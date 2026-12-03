@@ -43,7 +43,7 @@ Base: `https://playground.4geeks.com/tracker/api/v1`; documentación: [Swagger U
 
 `RecordOut` requiere: `id: string`, `full_name: string`, `email: string`, `phone: string`, `position: string`, `linkedin_url: string | null`, `cv_url: string | null`, `status: string`, `stage: string`, `experience_years: number`, `notes_count: integer`, `applied_at: string` y `updated_at: string`. Las fechas no se especifican como `date-time` en OpenAPI aunque las muestras GET usan ISO 8601.
 
-`GET /records` acepta filtros opcionales `status`, `stage`, `search` (nombre/email), `page` (mínimo 1, default 1) y `limit` (mínimo 1, default 20; OpenAPI indica que no hay máximo). La respuesta observada fue `{ total: number, page: number, limit: number, data: CandidateRecord[] }` con 101 registros totales en la consulta de exploración. No se infiere que esa cantidad sea constante.
+`GET /records` acepta filtros opcionales `status`, `stage`, `search` (nombre/email), `page` (mínimo 1, default 1) y `limit` (mínimo 1, default 20; OpenAPI indica que no hay máximo). La respuesta observada fue `{ total: number, page: number, limit: number, data: CandidateRecord[] }`; el total cambia porque el playground es compartido y mutable, no se trata como constante.
 
 ### Notas
 
@@ -55,20 +55,22 @@ Los endpoints documentan 422 para errores de validación. `HTTPValidationError.d
 
 ### Resumen de operaciones documentadas y de esta base
 
-| Operación                            | Contrato documentado                                                                 | Preparación actual                                  |
-| ------------------------------------ | ------------------------------------------------------------------------------------ | --------------------------------------------------- |
-| `GET /records`                       | filtros y paginación; schema de respuesta omitido                                    | Implementada en cliente tipado                      |
-| `GET /records/:id`                   | ID string; schema de respuesta omitido                                               | Implementada en cliente tipado                      |
-| `POST /records`                      | `RecordCreate` requerido; 201 `RecordOut`                                            | Creación implementada en cliente y formulario       |
-| `PUT /records/:id`                   | `RecordCreate` requerido; 200 `RecordOut`                                            | Sin invocación en la UI; preservación no confirmada |
-| `PATCH /records/:id`                 | `RecordPatch` opcional: status y/o stage; 200 `RecordOut`, 422 `HTTPValidationError` | Estado y etapa actualizables desde detalle          |
-| `GET /records/:id/notes`             | ID string; schema omitido                                                            | Implementada en cliente tipado                      |
-| `POST /records/:id/notes`            | contenido requerido; 201                                                             | Crear nota desde el detalle                         |
-| `DELETE /records/:id/notes/:note_id` | IDs string; 204                                                                      | Eliminar nota con confirmación desde detalle        |
+| Operación                            | Contrato documentado                                                                 | Preparación actual                                                   |
+| ------------------------------------ | ------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| `GET /records`                       | filtros y paginación; schema de respuesta omitido                                    | Implementada en cliente tipado                                       |
+| `GET /records/:id`                   | ID string; schema de respuesta omitido                                               | Implementada en cliente tipado                                       |
+| `POST /records`                      | `RecordCreate` requerido; 201 `RecordOut`                                            | Creación implementada en cliente y formulario                        |
+| `PUT /records/:id`                   | `RecordCreate` requerido; 200 `RecordOut`                                            | Edición general habilitada; preservación observada en ensayo aislado |
+| `PATCH /records/:id`                 | `RecordPatch` opcional: status y/o stage; 200 `RecordOut`, 422 `HTTPValidationError` | Estado y etapa actualizables desde detalle                           |
+| `GET /records/:id/notes`             | ID string; schema omitido                                                            | Implementada en cliente tipado                                       |
+| `POST /records/:id/notes`            | contenido requerido; 201                                                             | Crear nota desde el detalle                                          |
+| `DELETE /records/:id/notes/:note_id` | IDs string; 204                                                                      | Eliminar nota con confirmación desde detalle                         |
 
-La creación usa únicamente `POST /records`; las actualizaciones de flujo usan `PATCH /records/:id`, enviando exclusivamente `{ status }` o `{ stage }`. Las pruebas sustituyen `fetch` con mocks y no acceden a la API compartida. No se realizaron llamadas de escritura durante la implementación/verificación ni se modificaron registros remotos.
+La creación usa `POST /records`; editar datos generales usa `PUT /records/:id`; las actualizaciones de flujo usan `PATCH /records/:id`, enviando exclusivamente `{ status }` o `{ stage }`. La secuencia experimental de PUT documentada abajo usó exclusivamente un registro de prueba creado para esta verificación y lo eliminó al terminar. Los tests automáticos reemplazan `fetch` con mocks.
 
-OpenAPI se consultó mediante GET a `/openapi.json`: `PUT /records/{id}` tiene resumen `Replace Record`, recibe el `RecordCreate` completo y devuelve `RecordOut`. `RecordCreate` no contiene `status`, `stage` ni notas. La especificación no define semántica de persistencia para esos campos y no demuestra que sobrevivan al reemplazo; tampoco se encontró implementación backend en este repositorio. No se ejecutó PUT ni ninguna otra escritura real para investigar. Por tanto, la edición disponible es un borrador prellenado con cancelación, pero el guardado real permanece deshabilitado. No se compensa un PUT incierto con PATCH posterior.
+OpenAPI se consultó mediante GET a `/openapi.json`: `PUT /records/{id}` tiene resumen `Replace Record`, recibe `RecordCreate` completo y devuelve `RecordOut`. `RecordCreate` no contiene `status`, `stage` ni notas y la especificación no define semántica de persistencia para ellos. Para resolver la incertidumbre se ejecutó, con autorización del usuario, una única secuencia de laboratorio en el playground compartido con un registro académico ficticio propio: POST de creación (201), PATCH de estado y etapa (200), POST de nota (201), snapshots GET del registro/notas, PUT de datos generales (200), y GET posterior. En esa observación status `in_progress`, stage `technical_interview`, la nota (ID/contenido/fecha/conteo) y `applied_at` permanecieron iguales; cambiaron los datos de perfil solicitados y `updated_at`. Después la nota se eliminó (204), GET confirmó lista vacía, el registro se eliminó (204) y GET final confirmó 404. No hubo otros registros afectados. Esta evidencia empírica permite habilitar PUT en la UI, pero describe una prueba concreta y no constituye garantía contractual o prueba de todos los casos de nulabilidad/omitidos. No se usa PUT seguido de PATCH como mecanismo de restauración.
+
+El primer POST del ensayo usó `@example.invalid` y fue rechazado por la API con 422 por dominio de email reservado; no creó registro. El ensayo válido usó dirección UUID ficticia `@example.com`. El registro y la nota quedaron limpiados como se describe arriba.
 
 ## Tecnologías y decisiones
 
@@ -76,7 +78,7 @@ OpenAPI se consultó mediante GET a `/openapi.json`: `PUT /records/{id}` tiene r
 - Tailwind CSS v4.
 - `fetch` nativo; no se añade Redux, Zustand, Jotai ni un gestor externo de estado.
 - La variable `NEXT_PUBLIC_API_URL` configura el endpoint API. Es pública por diseño; no colocar credenciales en esta variable.
-- `src/lib/api/client.ts` concentra lecturas GET, POST de registro y notas, PATCH de estado/etapa, DELETE de notas, parámetros de filtros/paginación, errores HTTP tipados y normalización de la URL.
+- `src/lib/api/client.ts` concentra lecturas GET, POST de registro/notas, PUT de edición, PATCH de estado/etapa, DELETE de notas, parámetros de filtros/paginación, errores HTTP tipados y normalización de la URL.
 - Los valores TypeScript no inventan enums: estado y etapa usan los valores verificados de la tabla del briefing y filtros OpenAPI.
 
 ## Estructura
@@ -126,8 +128,8 @@ npm test
 ## Etapa 2 implementada: consulta de candidaturas
 
 - Listado de todos los registros de la API, recuperando sus páginas y mostrando nombre, email, puesto, estado y etapa.
-- Búsqueda local por nombre/email y filtros por estado y etapa, sin recarga de página.
-- Paginación local del resultado filtrado, además de paginación GET utilizada para recuperar el conjunto completo.
+- Búsqueda por nombre/email y filtros por estado/etapa mediante `GET /records` con parámetros API. La URL conserva `search`, `status`, `stage`, `page` y `limit`; cambios de filtro reinician `page=1`, y la paginación conserva filtros y actualiza URL sin recarga completa.
+- La vista consume una página API a la vez; los filtros se combinan en el servidor/API, no descargando y filtrando localmente todo el conjunto.
 - Estados de carga, error con reintento y resultado vacío.
 - Etiquetas visibles de estado y etapa reutilizadas desde la tabla del briefing; los valores internos crudos no se presentan como etiquetas.
 - Actualización manual del listado mediante GET.
@@ -152,14 +154,11 @@ La app y el paquete raíz son proyectos npm independientes: el `package-lock.jso
 - `POST /records` pasa por el cliente centralizado; el formulario bloquea dobles envíos, muestra errores API y éxito con navegación a detalle o listado.
 - Tests locales con `fetch` mockeado y valores ficticios; no escriben en la API compartida.
 
-## Etapa 4B provisional: edición de datos generales
+## Etapa 4B: edición de datos generales
 
-- Formulario de edición prellenado disponible desde el detalle; permite preparar cambios localmente y cancelar/volver al detalle.
-- El guardado real está explícitamente deshabilitado. La edición todavía **no cumple completamente el briefing**, que requiere corregir datos generales.
-- OpenAPI define `PUT /records/{id}` como reemplazo con `RecordCreate`; no hay garantía contractual de conservar `status` y `stage` (ni notas). No se implementaron PUT de edición, ni una secuencia PUT + PATCH.
-- No se hicieron escrituras reales en la API durante esta etapa; los tests de payload usan mocks.
-- Antes de habilitar PUT, solicitar al responsable backend: (1) confirmación explícita y respaldada por implementación/pruebas de que PUT preserva `status`, `stage` y notas; (2) semántica de reemplazo para propiedades omitidas o nulas y cualquier efecto lateral sobre notas/fechas; (3) recomendación de endpoint/contrato si la preservación no está garantizada; (4) acceso a un entorno aislado y registro de prueba propio.
-- Propuesta de prueba controlada, pendiente de autorización: crear un registro de prueba propio en entorno aislado; guardar snapshots GET del registro y de sus notas; establecer valores conocidos de estado/etapa y añadir una nota de prueba; ejecutar PUT con cambios únicamente de perfil; consultar de nuevo el registro y notas; comparar `status`, `stage`, IDs/contenido/conteo de notas y campos de perfil; repetir con propiedades opcionales omitidas/nulas solo si backend lo autoriza; confirmar limpieza del registro de prueba con el responsable. Si cualquier invariancia falla o el resultado es ambiguo, mantener el guardado bloqueado. No ejecutar POST, PUT, PATCH ni DELETE en el dataset compartido sin autorización explícita. Nunca usar PUT seguido de PATCH para restaurar el workflow: las dos escrituras no son atómicas.
+- Formulario compartido de edición prellenado desde GET; valida antes de enviar, bloquea doble envío, informa error, PUT exitoso navega al detalle con App Router y cancelación vuelve al detalle sin guardar.
+- `PUT /records/{id}` envía el `RecordCreate` completo, sin incluir estado/etapa/notas. La secuencia real descrita anteriormente confirmó la preservación de esos campos para el caso ensayado. No se implementa PUT seguido de PATCH para restaurar estado.
+- Límites experimentales: no se ensayaron campos opcionales omitidos/null con PUT ni condiciones concurrentes; la especificación no formaliza las invariantes que se observaron.
 
 `npm test` compila los módulos bajo prueba y ejecuta validaciones/payload/API simulada. También se usan `npx tsc --noEmit`, `npm run lint` y `npm run build`.
 
@@ -176,8 +175,12 @@ La app y el paquete raíz son proyectos npm independientes: el `package-lock.jso
 - OpenAPI documenta 201 pero no el schema de respuesta POST. La UI vuelve a consultar `GET /records/{id}/notes` tras el éxito y no inventa un objeto de respuesta.
 - Cada nota permite iniciar su eliminación mediante un diálogo accesible que pide confirmación explícita. Cancelar/cerrar no ejecuta DELETE; confirmar envía `DELETE /records/{id}/notes/{note_id}`, acepta 204 y recarga las notas.
 - Las escrituras se serializan para evitar duplicados. Un fallo conserva la lista y el texto de nota; si la escritura tuvo éxito pero falla el GET posterior, se informa que la operación se completó y se puede actualizar la información sin invitar a repetir la escritura.
-- Las pruebas usan exclusivamente `fetch` simulado y cubren métodos, rutas/IDs codificados, payload, 422, 204, refresco, retención ante error y bloqueo de duplicados. No se escribieron datos en la API compartida.
+- Las pruebas automatizadas usan exclusivamente `fetch` simulado y cubren métodos, rutas/IDs codificados, payload, 422, 204, refresco, retención ante error y bloqueo de duplicados. Por separado, el ensayo real aislado de PUT documentado arriba sí escribió y luego limpió únicamente los datos de prueba propios; no afectó otros registros.
+
+## Evidencia de consulta real de filtros
+
+GETs de solo lectura al playground respondieron 200 para filtros separados y combinados. Observaciones: `status=received` devolvió total 67 y solo status received; `stage=pending` devolvió total 66 y solo etapa pending; ambos juntos con `page=1&limit=2` devolvieron 2 ítems recibidos/en espera; `search=NexovaNoMatch8b5c` devolvió total 0; `page=1&limit=1` y `page=2&limit=1` devolvieron páginas 1 y 2, una fila cada una, con total compartido 102 en esa consulta. El total y orden pueden cambiar al mutar el playground.
 
 ## Estado actual
 
-**Etapa 5B — registro de candidaturas, actualización de estado/etapa y gestión de notas habilitados.** La edición de datos generales cuenta con formulario prellenado en modo borrador, pero el guardado está bloqueado hasta confirmar con el backend que PUT conserva status, stage y notas. La gestión de notas se limita al detalle. No se implementa eliminación de candidaturas ni filtro por vacante/puesto. No hay proxy CORS.
+**Hito 3 — consulta API con filtros URL, registro, edición de datos generales, actualización de estado/etapa y notas habilitados.** La API compartida no ofrece filtro de vacante, por eso se muestran todas las candidaturas que resultan de las consultas. La edición general usa PUT y su preservación de status/stage/notas fue observada en una prueba propia, con limitaciones registradas. Las notas se gestionan solo desde detalle. No se implementa eliminación de candidaturas ni proxy CORS.
