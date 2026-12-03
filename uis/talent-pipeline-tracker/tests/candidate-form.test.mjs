@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { EMPTY_CANDIDATE_FORM, toCandidateCreate, validateCandidateForm } from "../.test-dist/src/lib/candidates/validation.js";
+import { candidateToFormValues, EMPTY_CANDIDATE_FORM, toCandidateCreate, validateCandidateForm } from "../.test-dist/src/lib/candidates/validation.js";
 import { ApiError, createCandidate, createRecordNote, deleteRecordNote, updateCandidateStage, updateCandidateStatus } from "../.test-dist/src/lib/api/client.js";
 import { createCandidateUpdateActions } from "../.test-dist/src/lib/candidates/updates.js";
 import { createNoteActions, createNoteDeleteConfirmation } from "../.test-dist/src/lib/candidates/notes.js";
@@ -34,6 +34,34 @@ test("construye el contrato POST con experiencia numérica y URLs opcionales nul
     linkedin_url: null,
     cv_url: null,
   });
+});
+
+test("prepara todos los campos editables, convirtiendo URLs nulas a cadenas vacías", () => {
+  assert.deepEqual(candidateToFormValues({
+    id: "local-id", full_name: "Nombre", email: "name@example.invalid", phone: "123", position: "Puesto",
+    experience_years: 4.5, linkedin_url: null, cv_url: "https://example.invalid/cv", status: "selected",
+    stage: "review", notes_count: 3, applied_at: "2026-01-01", updated_at: "2026-01-02",
+  }), {
+    full_name: "Nombre", email: "name@example.invalid", phone: "123", position: "Puesto",
+    experience_years: "4.5", linkedin_url: "", cv_url: "https://example.invalid/cv",
+  });
+});
+
+test("el borrador editado conserva campos de perfil sin añadir flujo o notas al contrato de perfil", () => {
+  const loaded = {
+    id: "local-id", full_name: " Nombre ", email: "person@example.invalid", phone: "+34 600", position: "Analista",
+    experience_years: 3, linkedin_url: null, cv_url: null, status: "selected", stage: "technical_interview",
+    notes_count: 2, applied_at: "2026-01-01", updated_at: "2026-01-02",
+  };
+  const form = candidateToFormValues(loaded);
+  const payload = toCandidateCreate({ ...form, phone: "+34 601" });
+  assert.deepEqual(payload, {
+    full_name: "Nombre", email: "person@example.invalid", phone: "+34 601", position: "Analista",
+    experience_years: 3, linkedin_url: null, cv_url: null,
+  });
+  assert.equal("status" in payload, false);
+  assert.equal("stage" in payload, false);
+  assert.equal("notes" in payload, false);
 });
 
 test("createCandidate emite solo la solicitud POST documentada con cuerpo JSON", async () => {

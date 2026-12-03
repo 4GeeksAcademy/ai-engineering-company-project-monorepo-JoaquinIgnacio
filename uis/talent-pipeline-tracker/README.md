@@ -55,20 +55,20 @@ Los endpoints documentan 422 para errores de validación. `HTTPValidationError.d
 
 ### Resumen de operaciones documentadas y de esta base
 
-| Operación                            | Contrato documentado                                                                 | Preparación actual                              |
-| ------------------------------------ | ------------------------------------------------------------------------------------ | ----------------------------------------------- |
-| `GET /records`                       | filtros y paginación; schema de respuesta omitido                                    | Implementada en cliente tipado                  |
-| `GET /records/:id`                   | ID string; schema de respuesta omitido                                               | Implementada en cliente tipado                  |
-| `POST /records`                      | `RecordCreate` requerido; 201 `RecordOut`                                            | Creación implementada en cliente y formulario   |
-| `PUT /records/:id`                   | `RecordCreate` requerido; 200 `RecordOut`                                            | Pospuesta: reemplazo puede afectar status/stage |
-| `PATCH /records/:id`                 | `RecordPatch` opcional: status y/o stage; 200 `RecordOut`, 422 `HTTPValidationError` | Estado y etapa actualizables desde detalle      |
-| `GET /records/:id/notes`             | ID string; schema omitido                                                            | Implementada en cliente tipado                  |
-| `POST /records/:id/notes`            | contenido requerido; 201                                                             | Crear nota desde el detalle                     |
-| `DELETE /records/:id/notes/:note_id` | IDs string; 204                                                                      | Eliminar nota con confirmación desde detalle    |
+| Operación                            | Contrato documentado                                                                 | Preparación actual                                  |
+| ------------------------------------ | ------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| `GET /records`                       | filtros y paginación; schema de respuesta omitido                                    | Implementada en cliente tipado                      |
+| `GET /records/:id`                   | ID string; schema de respuesta omitido                                               | Implementada en cliente tipado                      |
+| `POST /records`                      | `RecordCreate` requerido; 201 `RecordOut`                                            | Creación implementada en cliente y formulario       |
+| `PUT /records/:id`                   | `RecordCreate` requerido; 200 `RecordOut`                                            | Sin invocación en la UI; preservación no confirmada |
+| `PATCH /records/:id`                 | `RecordPatch` opcional: status y/o stage; 200 `RecordOut`, 422 `HTTPValidationError` | Estado y etapa actualizables desde detalle          |
+| `GET /records/:id/notes`             | ID string; schema omitido                                                            | Implementada en cliente tipado                      |
+| `POST /records/:id/notes`            | contenido requerido; 201                                                             | Crear nota desde el detalle                         |
+| `DELETE /records/:id/notes/:note_id` | IDs string; 204                                                                      | Eliminar nota con confirmación desde detalle        |
 
 La creación usa únicamente `POST /records`; las actualizaciones de flujo usan `PATCH /records/:id`, enviando exclusivamente `{ status }` o `{ stage }`. Las pruebas sustituyen `fetch` con mocks y no acceden a la API compartida. No se realizaron llamadas de escritura durante la implementación/verificación ni se modificaron registros remotos.
 
-La edición de perfil queda pospuesta: OpenAPI describe `PUT /records/:id` como reemplazo con `RecordCreate`, que no incluye `status` ni `stage`. La etapa de estado/etapa emplea exclusivamente PATCH; no se añaden llamadas PUT.
+OpenAPI se consultó mediante GET a `/openapi.json`: `PUT /records/{id}` tiene resumen `Replace Record`, recibe el `RecordCreate` completo y devuelve `RecordOut`. `RecordCreate` no contiene `status`, `stage` ni notas. La especificación no define semántica de persistencia para esos campos y no demuestra que sobrevivan al reemplazo; tampoco se encontró implementación backend en este repositorio. No se ejecutó PUT ni ninguna otra escritura real para investigar. Por tanto, la edición disponible es un borrador prellenado con cancelación, pero el guardado real permanece deshabilitado. No se compensa un PUT incierto con PATCH posterior.
 
 ## Tecnologías y decisiones
 
@@ -151,7 +151,15 @@ La app y el paquete raíz son proyectos npm independientes: el `package-lock.jso
 - Validación local accesible de requeridos, email, experiencia numérica y URLs opcionales HTTP(S), sin imponer rangos no documentados; URLs vacías se envían como `null`.
 - `POST /records` pasa por el cliente centralizado; el formulario bloquea dobles envíos, muestra errores API y éxito con navegación a detalle o listado.
 - Tests locales con `fetch` mockeado y valores ficticios; no escriben en la API compartida.
-- Edición pospuesta por las semánticas de reemplazo PUT y su posible efecto en status/stage; no se implementó UI ni llamada PUT/PATCH.
+
+## Etapa 4B provisional: edición de datos generales
+
+- Formulario de edición prellenado disponible desde el detalle; permite preparar cambios localmente y cancelar/volver al detalle.
+- El guardado real está explícitamente deshabilitado. La edición todavía **no cumple completamente el briefing**, que requiere corregir datos generales.
+- OpenAPI define `PUT /records/{id}` como reemplazo con `RecordCreate`; no hay garantía contractual de conservar `status` y `stage` (ni notas). No se implementaron PUT de edición, ni una secuencia PUT + PATCH.
+- No se hicieron escrituras reales en la API durante esta etapa; los tests de payload usan mocks.
+- Antes de habilitar PUT, solicitar al responsable backend: (1) confirmación explícita y respaldada por implementación/pruebas de que PUT preserva `status`, `stage` y notas; (2) semántica de reemplazo para propiedades omitidas o nulas y cualquier efecto lateral sobre notas/fechas; (3) recomendación de endpoint/contrato si la preservación no está garantizada; (4) acceso a un entorno aislado y registro de prueba propio.
+- Propuesta de prueba controlada, pendiente de autorización: crear un registro de prueba propio en entorno aislado; guardar snapshots GET del registro y de sus notas; establecer valores conocidos de estado/etapa y añadir una nota de prueba; ejecutar PUT con cambios únicamente de perfil; consultar de nuevo el registro y notas; comparar `status`, `stage`, IDs/contenido/conteo de notas y campos de perfil; repetir con propiedades opcionales omitidas/nulas solo si backend lo autoriza; confirmar limpieza del registro de prueba con el responsable. Si cualquier invariancia falla o el resultado es ambiguo, mantener el guardado bloqueado. No ejecutar POST, PUT, PATCH ni DELETE en el dataset compartido sin autorización explícita. Nunca usar PUT seguido de PATCH para restaurar el workflow: las dos escrituras no son atómicas.
 
 `npm test` compila los módulos bajo prueba y ejecuta validaciones/payload/API simulada. También se usan `npx tsc --noEmit`, `npm run lint` y `npm run build`.
 
@@ -172,4 +180,4 @@ La app y el paquete raíz son proyectos npm independientes: el `package-lock.jso
 
 ## Estado actual
 
-**Etapa 5B — registro de candidaturas, actualización de estado/etapa y gestión de notas habilitados; edición general pospuesta.** La gestión de notas se limita al detalle. No se implementa eliminación de candidaturas ni filtro por vacante/puesto. No hay proxy CORS.
+**Etapa 5B — registro de candidaturas, actualización de estado/etapa y gestión de notas habilitados.** La edición de datos generales cuenta con formulario prellenado en modo borrador, pero el guardado está bloqueado hasta confirmar con el backend que PUT conserva status, stage y notas. La gestión de notas se limita al detalle. No se implementa eliminación de candidaturas ni filtro por vacante/puesto. No hay proxy CORS.

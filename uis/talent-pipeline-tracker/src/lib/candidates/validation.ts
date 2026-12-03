@@ -1,4 +1,4 @@
-import type { CandidateCreate } from "@/types/models";
+import type { CandidateCreate, CandidateRecord } from "@/types/models";
 
 export type CandidateFormValues = {
   full_name: string;
@@ -21,6 +21,18 @@ export const EMPTY_CANDIDATE_FORM: CandidateFormValues = {
   linkedin_url: "",
   cv_url: "",
 };
+
+export function candidateToFormValues(candidate: CandidateRecord): CandidateFormValues {
+  return {
+    full_name: candidate.full_name,
+    email: candidate.email,
+    phone: candidate.phone,
+    position: candidate.position,
+    experience_years: String(candidate.experience_years),
+    linkedin_url: candidate.linkedin_url ?? "",
+    cv_url: candidate.cv_url ?? "",
+  };
+}
 
 function isEmail(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);

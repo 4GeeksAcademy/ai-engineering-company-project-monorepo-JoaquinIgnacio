@@ -211,6 +211,12 @@ export default function CandidateDetail({ params }: { params: Promise<{ id: stri
 
           <WorkflowControls record={record} onConfirmed={setRecord} />
 
+          <div className="mt-5">
+            <Link href={`/candidates/${encodeURIComponent(record.id)}/edit`} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-emerald-800 px-4 py-2 text-sm font-semibold text-emerald-900 hover:bg-emerald-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-900">
+              Editar datos generales
+            </Link>
+          </div>
+
           <section aria-labelledby="candidate-data-heading" className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
             <h2 id="candidate-data-heading" className="text-xl font-semibold text-slate-950">Información de la candidatura</h2>
             <dl className="mt-3 grid gap-x-8 sm:grid-cols-2">
