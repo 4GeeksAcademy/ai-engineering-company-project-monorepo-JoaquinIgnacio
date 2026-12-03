@@ -6,13 +6,13 @@ import type {
   PaginatedRecords,
 } from "@/types/models";
 
-const configuredBaseUrl = process.env.NEXT_PUBLIC_API_URL;
-
-if (!configuredBaseUrl) {
-  throw new Error("NEXT_PUBLIC_API_URL is required to use the Talent Tracker API.");
+function getApiBaseUrl(): string {
+  const configuredBaseUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (!configuredBaseUrl) {
+    throw new Error("Falta configurar NEXT_PUBLIC_API_URL. Revisa el README de la aplicación.");
+  }
+  return configuredBaseUrl.replace(/\/$/, "");
 }
-
-const API_BASE_URL = configuredBaseUrl.replace(/\/$/, "");
 
 export class ApiError extends Error {
   constructor(
@@ -26,7 +26,7 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(`${getApiBaseUrl()}${path}`, {
     ...init,
     headers: {
       Accept: "application/json",
@@ -70,6 +70,64 @@ function queryString(query: CandidateQuery = {}): string {
 
 export function getRecords(query?: CandidateQuery): Promise<PaginatedRecords> {
   return request<PaginatedRecords>(`/records${queryString(query)}`);
+}
+
+/**
+ * Reads every page from the shared API dataset. The API has no vacancy filter,
+ * so the UI intentionally presents all records rather than guessing by position.
+ */
+export async function getAllRecords(): Promise<CandidateRecord[]> {
+  const pageSize = 100;
+  const records: CandidateRecord[] = [];
+  const seenIds = new Set<string>();
+  let expectedTotal: number | undefined;
+  let expectedLimit: number | undefined;
+
+  for (let page = 1; expectedTotal === undefined || records.length < expectedTotal; page += 1) {
+    const result = await getRecords({ page, limit: pageSize });
+
+    if (
+      !Number.isInteger(result.total) ||
+      result.total < 0 ||
+      !Number.isInteger(result.page) ||
+      !Number.isInteger(result.limit) ||
+      result.limit < 1 ||
+      !Array.isArray(result.data)
+    ) {
+      throw new Error("La API devolvió metadatos de paginación no válidos.");
+    }
+
+    if (result.page !== page) {
+      throw new Error("La API devolvió una página inesperada. Inténtalo de nuevo.");
+    }
+
+    if (expectedTotal === undefined) {
+      expectedTotal = result.total;
+      expectedLimit = result.limit;
+    } else if (result.total !== expectedTotal || result.limit !== expectedLimit) {
+      throw new Error(
+        "El conjunto de candidaturas cambió durante la carga. Actualiza para volver a intentarlo.",
+      );
+    }
+
+    if (result.data.length === 0 && records.length < expectedTotal) {
+      throw new Error("La API no devolvió todos los registros esperados.");
+    }
+
+    for (const record of result.data) {
+      if (seenIds.has(record.id)) {
+        throw new Error("La paginación devolvió candidaturas repetidas. Inténtalo de nuevo.");
+      }
+      seenIds.add(record.id);
+      records.push(record);
+    }
+
+    if (records.length > expectedTotal) {
+      throw new Error("La API devolvió más registros de los indicados en la paginación.");
+    }
+  }
+
+  return records;
 }
 
 export function getRecord(id: string): Promise<CandidateRecord> {

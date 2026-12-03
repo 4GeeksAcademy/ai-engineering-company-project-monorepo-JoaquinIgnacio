@@ -1,6 +1,6 @@
 # Hito 3 — Talent Pipeline Tracker
 
-Interfaz interna en preparación para apoyar a **Operaciones de Selección** de Nexova Solutions en el seguimiento de candidaturas del proceso de **Asistente de Dirección**, para la sede de Valencia. El objetivo del hito es sustituir la visibilidad dispersa en hojas de cálculo por una experiencia de consulta y gestión conectada al contrato real de Talent Tracker API.
+Interfaz interna para apoyar a **Operaciones de Selección** de Nexova Solutions con una vista de consulta conectada a Talent Tracker API. «Asistente de Dirección», Valencia, es el contexto narrativo del caso; la API de pruebas es centralizada y compartida por varios contextos, y no tiene identificador ni filtro documentado de vacante.
 
 > El briefing (`BRIEFING.md`) nombra a Elena Vargas, L&D Manager, como solicitante del proyecto; el contexto empresarial identifica a **Javier Almeida** como responsable de **Operaciones de Selección**. Elena dirige Formación Corporativa. Se documentan ambos hechos sin cambiar los responsables definidos en el contexto.
 
@@ -27,7 +27,7 @@ El contrato API y la tabla de dominio del briefing del hito establecen estos val
 - El OpenAPI declara `GET /records` como schema de respuesta vacío (`{}`), pero una consulta GET real devuelve `{ total, page, limit, data }`. El `data` real incluye objetos de candidatura con campos `notes` y `notes_count`; el schema `RecordOut` publicado no incluye el campo `notes`.
 - `GET /records/:id` tiene respuesta sin schema en OpenAPI; la consulta real devolvió un objeto detalle sin `notes` y con `notes_count`.
 - `GET /records/:id/notes` tampoco tiene schema publicado. La respuesta comprobada fue `{ data: CandidateNote[], meta: { total } }`.
-- El GET de exploración devolvió candidaturas con distintos valores de puesto, no solo «Asistente de Dirección». La API documenta filtros por estado, etapa y texto (nombre/email), pero no un filtro de vacante/puesto. Por tanto, la interfaz no debe asumir que `GET /records` ya está limitado al proceso de Nexova; habrá que confirmar cómo separar estos registros antes de construir el listado de producción.
+- El GET de exploración devolvió candidaturas con distintos valores de puesto. La API documenta filtros por estado, etapa y texto (nombre/email), pero no un filtro de vacante/puesto. Conforme a la aclaración del encargo, el mock es compartido entre contextos: este listado presenta todas las candidaturas recuperadas, independientemente del puesto. No se usa un filtro exclusivo por «Asistente de Dirección» ni se inventa un identificador de vacante.
 - OpenAPI no enumera status/stage en `RecordOut` ni en `RecordPatch` (los describe como `string`); los valores permitidos se contrastaron con filtros de GET y con la tabla de dominio del briefing del hito.
 - OpenAPI identifica `HTTPValidationError` para 422, pero no documenta respuestas de error 404/5xx ni todas las respuestas de éxito. El cliente preserva el payload de error observado y el status HTTP.
 - No se documenta autenticación en OpenAPI y no se envió credencial alguna en GET.
@@ -116,15 +116,15 @@ npm run lint
 npm run build
 ```
 
-## Funcionalidades previstas
+## Etapa 2 implementada: consulta de candidaturas
 
-- Listado de candidaturas con nombre, puesto, estado y etapa.
-- Búsqueda por nombre/email y filtros por estado y etapa sin recarga de página.
-- Paginación conectada a la API.
-- Detalle del candidato y notas internas solo en esa vista.
-- Crear/corregir candidaturas y actualizar estado/etapa según contrato.
-- Añadir/eliminar notas según permisos y reglas que se confirmen.
+- Listado de todos los registros de la API, recuperando sus páginas y mostrando nombre, email, puesto, estado y etapa.
+- Búsqueda local por nombre/email y filtros por estado y etapa, sin recarga de página.
+- Paginación local del resultado filtrado, además de paginación GET utilizada para recuperar el conjunto completo.
+- Estados de carga, error con reintento y resultado vacío.
+- Etiquetas visibles de estado y etapa reutilizadas desde la tabla del briefing; los valores internos crudos no se presentan como etiquetas.
+- Actualización manual del listado mediante GET.
 
 ## Estado actual
 
-**Preparación técnica inicial.** Se inspeccionaron contexto, estructura, OpenAPI y respuestas GET; se definieron modelos de dominio y un cliente centralizado que solo expone GET. La pantalla actual describe el estado de la etapa y no carga todavía el listado. No hay formularios, estado global, gestión completa de candidaturas, proxy CORS ni escrituras a API.
+**Etapa 2 — listado de solo lectura.** El listado obtiene todas las páginas de candidaturas de la API compartida y permite buscar y filtrar localmente, con paginación y estados de interfaz. No hay filtro por vacante/puesto. Se mantienen fuera de alcance la creación, edición, actualización de estado/etapa, gestión de notas y cualquier escritura a API. No se ha implementado un proxy CORS.
