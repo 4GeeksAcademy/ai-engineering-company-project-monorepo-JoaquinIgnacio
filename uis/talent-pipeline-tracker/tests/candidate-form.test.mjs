@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { candidateToFormValues, EMPTY_CANDIDATE_FORM, toCandidateCreate, validateCandidateForm } from "../.test-dist/src/lib/candidates/validation.js";
-import { ApiError, createCandidate, createRecordNote, deleteRecordNote, updateCandidateStage, updateCandidateStatus } from "../.test-dist/src/lib/api/client.js";
+import { ApiError, createCandidate, createRecordNote, deleteRecordNote, getRecords, replaceCandidate, updateCandidateStage, updateCandidateStatus } from "../.test-dist/src/lib/api/client.js";
 import { createCandidateUpdateActions } from "../.test-dist/src/lib/candidates/updates.js";
 import { createNoteActions, createNoteDeleteConfirmation } from "../.test-dist/src/lib/candidates/notes.js";
 
@@ -86,6 +86,64 @@ test("createCandidate emite solo la solicitud POST documentada con cuerpo JSON",
     assert.equal(JSON.parse(captured.init.body).experience_years, 2.5);
     assert.equal("status" in JSON.parse(captured.init.body), false);
     assert.equal("stage" in JSON.parse(captured.init.body), false);
+  } finally {
+    global.fetch = originalFetch;
+    if (originalUrl === undefined) delete process.env.NEXT_PUBLIC_API_URL;
+    else process.env.NEXT_PUBLIC_API_URL = originalUrl;
+  }
+});
+
+test("replaceCandidate emite PUT con el perfil completo y sin workflow ni notas", async () => {
+  const originalUrl = process.env.NEXT_PUBLIC_API_URL;
+  const originalFetch = global.fetch;
+  process.env.NEXT_PUBLIC_API_URL = "https://api.example.invalid/v1";
+  let captured;
+  global.fetch = async (url, init) => {
+    captured = { url, init };
+    return new Response(JSON.stringify({ id: "record-123", full_name: "Actualizado" }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+
+  try {
+    const payload = toCandidateCreate({ ...validForm, full_name: "Actualizado" });
+    const result = await replaceCandidate("record/123", payload);
+    assert.equal(result.id, "record-123");
+    assert.equal(captured.url, "https://api.example.invalid/v1/records/record%2F123");
+    assert.equal(captured.init.method, "PUT");
+    assert.deepEqual(JSON.parse(captured.init.body), payload);
+    assert.equal("status" in JSON.parse(captured.init.body), false);
+    assert.equal("stage" in JSON.parse(captured.init.body), false);
+    assert.equal("notes" in JSON.parse(captured.init.body), false);
+  } finally {
+    global.fetch = originalFetch;
+    if (originalUrl === undefined) delete process.env.NEXT_PUBLIC_API_URL;
+    else process.env.NEXT_PUBLIC_API_URL = originalUrl;
+  }
+});
+
+test("getRecords serializa filtros combinados y paginación como query params", async () => {
+  const originalUrl = process.env.NEXT_PUBLIC_API_URL;
+  const originalFetch = global.fetch;
+  process.env.NEXT_PUBLIC_API_URL = "https://api.example.invalid/v1";
+  let capturedUrl;
+  global.fetch = async (url) => {
+    capturedUrl = url;
+    return new Response(JSON.stringify({ total: 0, page: 3, limit: 5, data: [] }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  };
+
+  try {
+    const result = await getRecords({ status: "in_progress", stage: "review", search: "Ana Pérez", page: 3, limit: 5 });
+    const url = new URL(capturedUrl);
+    assert.equal(url.pathname, "/v1/records");
+    assert.deepEqual(Object.fromEntries(url.searchParams), {
+      status: "in_progress", stage: "review", search: "Ana Pérez", page: "3", limit: "5",
+    });
+    assert.equal(result.page, 3);
   } finally {
     global.fetch = originalFetch;
     if (originalUrl === undefined) delete process.env.NEXT_PUBLIC_API_URL;

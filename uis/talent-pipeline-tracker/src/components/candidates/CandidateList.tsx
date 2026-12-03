@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   CANDIDATE_STAGES,
   CANDIDATE_STAGE_LABELS,
@@ -11,7 +12,7 @@ import {
   type CandidateStage,
   type CandidateStatus,
 } from "@/types/models";
-import { getAllRecords } from "@/lib/api/client";
+import { getRecords } from "@/lib/api/client";
 
 const PAGE_SIZE = 10;
 
@@ -65,13 +66,41 @@ function StageBadge({ stage }: { stage: string }) {
 
 export default function CandidateList() {
   const [records, setRecords] = useState<CandidateRecord[]>([]);
+  const [total, setTotal] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
-  const [status, setStatus] = useState<CandidateStatus | "">("");
-  const [stage, setStage] = useState<CandidateStage | "">("");
-  const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const rawSearch = searchParams.get("search") ?? "";
+  const search = rawSearch;
+  const rawStatus = searchParams.get("status") ?? "";
+  const rawStage = searchParams.get("stage") ?? "";
+  const status = isCandidateStatus(rawStatus) ? rawStatus : "";
+  const stage = isCandidateStage(rawStage) ? rawStage : "";
+  const requestedPage = Number.parseInt(searchParams.get("page") ?? "1", 10);
+  const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+  const requestedLimit = Number.parseInt(searchParams.get("limit") ?? String(PAGE_SIZE), 10);
+  const limit = Number.isInteger(requestedLimit) && requestedLimit > 0 ? Math.min(requestedLimit, 100) : PAGE_SIZE;
+
+  const updateQuery = useCallback((changes: Record<string, string | null>) => {
+    const params = new URLSearchParams(searchParams.toString());
+    for (const [key, value] of Object.entries(changes)) {
+      if (value === null || value === "") params.delete(key);
+      else params.set(key, value);
+    }
+    if (!params.has("page")) params.set("page", "1");
+    if (!params.has("limit")) params.set("limit", String(PAGE_SIZE));
+    const query = params.toString();
+    router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
+  }, [pathname, router, searchParams]);
+
+  useEffect(() => {
+    if (!searchParams.has("page") || !searchParams.has("limit")) {
+      updateQuery({ page: String(page), limit: String(limit) });
+    }
+  }, [limit, page, searchParams, updateQuery]);
 
   function retryLoad() {
     setIsLoading(true);
@@ -81,10 +110,11 @@ export default function CandidateList() {
 
   useEffect(() => {
     const controller = new AbortController();
-    getAllRecords()
-      .then((allRecords) => {
+    getRecords({ status: status || undefined, stage: stage || undefined, search: search.trim() || undefined, page, limit })
+      .then((result) => {
         if (!controller.signal.aborted) {
-          setRecords(allRecords);
+          setRecords(result.data);
+          setTotal(result.total);
           setError(null);
           setIsLoading(false);
         }
@@ -96,31 +126,12 @@ export default function CandidateList() {
         }
       });
     return () => controller.abort();
-  }, [reloadKey]);
+  }, [limit, page, reloadKey, search, stage, status]);
 
-  const filteredRecords = useMemo(() => {
-    const normalizedSearch = search.trim().toLocaleLowerCase("es");
-    return records.filter((record) => {
-      const matchesSearch =
-        !normalizedSearch ||
-        record.full_name.toLocaleLowerCase("es").includes(normalizedSearch) ||
-        record.email.toLocaleLowerCase("es").includes(normalizedSearch);
-      return matchesSearch && (!status || record.status === status) && (!stage || record.stage === stage);
-    });
-  }, [records, search, stage, status]);
-
-  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(total / limit));
   const currentPage = Math.min(page, totalPages);
-  const visibleRecords = filteredRecords.slice(
-    (currentPage - 1) * PAGE_SIZE,
-    currentPage * PAGE_SIZE,
-  );
-  const firstResult = filteredRecords.length === 0 ? 0 : (currentPage - 1) * PAGE_SIZE + 1;
-  const lastResult = Math.min(currentPage * PAGE_SIZE, filteredRecords.length);
-
-  function resetPagination() {
-    setPage(1);
-  }
+  const firstResult = total === 0 ? 0 : (currentPage - 1) * limit + 1;
+  const lastResult = Math.min(currentPage * limit, total);
 
   return (
     <section aria-labelledby="candidates-heading" className="mt-10">
@@ -159,8 +170,7 @@ export default function CandidateList() {
             type="search"
             value={search}
             onChange={(event) => {
-              setSearch(event.target.value);
-              resetPagination();
+              updateQuery({ search: event.target.value || null, page: "1" });
             }}
             placeholder="Escribe un nombre o email"
             className="min-h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-950 outline-none transition placeholder:text-slate-400 focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
@@ -174,8 +184,7 @@ export default function CandidateList() {
             id="candidate-status"
             value={status}
             onChange={(event) => {
-              setStatus(event.target.value as CandidateStatus | "");
-              resetPagination();
+              updateQuery({ status: event.target.value || null, page: "1" });
             }}
             className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-950 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
           >
@@ -193,8 +202,7 @@ export default function CandidateList() {
             id="candidate-stage"
             value={stage}
             onChange={(event) => {
-              setStage(event.target.value as CandidateStage | "");
-              resetPagination();
+              updateQuery({ stage: event.target.value || null, page: "1" });
             }}
             className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-950 outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
           >
@@ -207,10 +215,7 @@ export default function CandidateList() {
         <button
           type="button"
           onClick={() => {
-            setSearch("");
-            setStatus("");
-            setStage("");
-            resetPagination();
+            updateQuery({ search: null, status: null, stage: null, page: "1", limit: String(PAGE_SIZE) });
           }}
           disabled={!search && !status && !stage}
           className="min-h-11 rounded-lg px-3 text-sm font-semibold text-slate-700 underline decoration-slate-300 underline-offset-4 transition hover:text-slate-950 disabled:cursor-not-allowed disabled:opacity-40 disabled:no-underline"
@@ -236,11 +241,11 @@ export default function CandidateList() {
           <span className="mx-auto mb-3 block h-7 w-7 animate-spin rounded-full border-2 border-emerald-700 border-t-transparent" aria-hidden="true" />
           Cargando candidaturas…
         </div>
-      ) : filteredRecords.length === 0 ? (
+      ) : records.length === 0 ? (
         <div className="mt-5 rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
           <h3 className="font-semibold text-slate-900">No hay candidaturas para mostrar</h3>
           <p className="mt-2 text-sm text-slate-600">
-            {records.length === 0
+            {total === 0
               ? "La API no ha devuelto registros."
               : "Prueba con otra búsqueda o cambia los filtros seleccionados."}
           </p>
@@ -250,8 +255,7 @@ export default function CandidateList() {
           <div className="mt-5 flex flex-col gap-2 text-sm text-slate-600 sm:flex-row sm:items-center sm:justify-between">
             <p aria-live="polite">
               Mostrando <span className="font-semibold text-slate-900">{firstResult}–{lastResult}</span> de{" "}
-              <span className="font-semibold text-slate-900">{filteredRecords.length}</span> candidaturas
-              {filteredRecords.length !== records.length && ` (de ${records.length} registros de la API)`}
+              <span className="font-semibold text-slate-900">{total}</span> candidaturas
             </p>
             <p>La lista incluye candidaturas de todos los puestos devueltos.</p>
           </div>
@@ -269,7 +273,7 @@ export default function CandidateList() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {visibleRecords.map((record) => (
+                  {records.map((record) => (
                     <tr key={record.id} className="transition hover:bg-slate-50/80">
                       <td className="px-5 py-4">
                         <Link
@@ -295,7 +299,7 @@ export default function CandidateList() {
             <div className="flex gap-2">
               <button
                 type="button"
-                onClick={() => setPage((current) => Math.max(1, current - 1))}
+                onClick={() => updateQuery({ page: String(Math.max(1, currentPage - 1)), limit: String(limit) })}
                 disabled={currentPage <= 1}
                 className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
@@ -303,7 +307,7 @@ export default function CandidateList() {
               </button>
               <button
                 type="button"
-                onClick={() => setPage((current) => Math.min(totalPages, current + 1))}
+                onClick={() => updateQuery({ page: String(Math.min(totalPages, currentPage + 1)), limit: String(limit) })}
                 disabled={currentPage >= totalPages}
                 className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
               >

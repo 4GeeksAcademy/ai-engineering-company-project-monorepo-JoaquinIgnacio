@@ -1,4 +1,5 @@
 import CandidateList from "@/components/candidates/CandidateList";
+import { Suspense } from "react";
 
 export default function Home() {
   return (
@@ -14,10 +15,12 @@ export default function Home() {
         </p>
       </header>
 
-      <CandidateList />
+      <Suspense fallback={<div role="status" className="mt-10 rounded-xl border border-slate-200 bg-white p-8 text-center text-slate-600">Preparando filtros…</div>}>
+        <CandidateList />
+      </Suspense>
 
       <footer className="mt-12 border-t border-slate-200 pt-5 text-xs leading-5 text-slate-500">
-        Etapa 2 · Listado, búsqueda, filtros y paginación. Esta interfaz es de solo lectura.
+        Talent Pipeline Tracker · Listado, búsqueda, filtros y edición de datos generales.
       </footer>
     </main>
   );
