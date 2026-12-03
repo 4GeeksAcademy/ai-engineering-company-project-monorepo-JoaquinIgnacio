@@ -17,6 +17,7 @@
     "src/lib/api/client.ts",
     "src/lib/candidates/validation.ts",
     "src/lib/candidates/updates.ts",
+    "src/lib/candidates/notes.ts",
     "src/types/models.ts"
   ]
 }

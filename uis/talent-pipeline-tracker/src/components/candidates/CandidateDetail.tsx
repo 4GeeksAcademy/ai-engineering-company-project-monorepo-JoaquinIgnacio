@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import type { ReactNode } from "react";
-import { ApiError, getRecord, getRecordNotes } from "@/lib/api/client";
+import { ApiError, createRecordNote, deleteRecordNote, getRecord, getRecordNotes } from "@/lib/api/client";
+import { createNoteActions, createNoteDeleteConfirmation } from "@/lib/candidates/notes";
 import WorkflowControls from "@/components/candidates/WorkflowControls";
 import {
   CANDIDATE_STAGES,
@@ -65,6 +66,21 @@ export default function CandidateDetail({ params }: { params: Promise<{ id: stri
   const [recordError, setRecordError] = useState<string | null>(null);
   const [notesError, setNotesError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [noteContent, setNoteContent] = useState("");
+  const [isSavingNote, setIsSavingNote] = useState(false);
+  const [noteMessage, setNoteMessage] = useState<string | null>(null);
+  const [noteError, setNoteError] = useState<string | null>(null);
+  const [noteToDelete, setNoteToDelete] = useState<CandidateNote | null>(null);
+  const [noteActions] = useState(() => createNoteActions({
+    create: (recordId, content) => createRecordNote(recordId, { content }),
+    remove: deleteRecordNote,
+    reload: () => getRecordNotes(id),
+    confirmCreated: setNotes,
+    confirmDeleted: setNotes,
+    setSaving: setIsSavingNote,
+    setMessage: setNoteMessage,
+  }));
+  const [deleteConfirmation] = useState(() => createNoteDeleteConfirmation());
 
   function retryLoad() {
     setIsLoadingRecord(true);
@@ -72,6 +88,34 @@ export default function CandidateDetail({ params }: { params: Promise<{ id: stri
     setRecordError(null);
     setNotesError(null);
     setReloadKey((key) => key + 1);
+  }
+
+  async function submitNote(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const content = noteContent.trim();
+    if (!content || isSavingNote) return;
+    setNoteError(null);
+    try {
+      const completed = await noteActions.create(id, content);
+      if (completed) setNoteContent("");
+    } catch (error) {
+      setNoteError(getErrorMessage(error));
+    }
+  }
+
+  async function confirmDeleteNote() {
+    if (!noteToDelete || isSavingNote) return;
+    setNoteError(null);
+    try {
+      const confirmedNote = deleteConfirmation.getPending();
+      if (!confirmedNote) return;
+      const deleted = await noteActions.remove(confirmedNote.recordId, confirmedNote.noteId);
+      if (!deleted) return;
+      deleteConfirmation.complete();
+      setNoteToDelete(null);
+    } catch (error) {
+      setNoteError(getErrorMessage(error));
+    }
   }
 
   useEffect(() => {
@@ -192,7 +236,7 @@ export default function CandidateDetail({ params }: { params: Promise<{ id: stri
             <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
               <div>
                 <h2 id="candidate-notes-heading" className="text-xl font-semibold text-slate-950">Notas internas</h2>
-                <p className="mt-1 text-sm text-slate-600">Consulta de solo lectura de las notas asociadas a esta candidatura.</p>
+                <p className="mt-1 text-sm text-slate-600">Notas privadas asociadas únicamente a esta candidatura.</p>
               </div>
               <button
                 type="button"
@@ -203,6 +247,27 @@ export default function CandidateDetail({ params }: { params: Promise<{ id: stri
                 Actualizar información
               </button>
             </div>
+
+            <form onSubmit={(event) => void submitNote(event)} className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
+              <label htmlFor="new-candidate-note" className="block text-sm font-semibold text-slate-900">Añadir nota interna</label>
+              <textarea
+                id="new-candidate-note"
+                value={noteContent}
+                onChange={(event) => setNoteContent(event.target.value)}
+                maxLength={5000}
+                rows={4}
+                disabled={isSavingNote || isLoadingNotes || Boolean(notesError)}
+                aria-describedby="candidate-note-help"
+                className="mt-2 w-full rounded-lg border border-slate-300 bg-white p-3 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700 disabled:bg-slate-100"
+              />
+              <p id="candidate-note-help" className="mt-1 text-xs text-slate-600">No incluyas datos sensibles innecesarios. La nota debe contener al menos un carácter.</p>
+              <button type="submit" disabled={isSavingNote || isLoadingNotes || Boolean(notesError) || noteContent.trim().length === 0} className="mt-3 min-h-11 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-800 disabled:cursor-not-allowed disabled:opacity-50">
+                {isSavingNote ? "Guardando…" : "Añadir nota"}
+              </button>
+            </form>
+
+            {noteMessage ? <p role="status" aria-live="polite" className="mt-4 rounded-lg bg-emerald-50 p-3 text-sm font-medium text-emerald-900">{noteMessage}</p> : null}
+            {noteError ? <p role="alert" className="mt-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-sm text-rose-900">No se completó la operación. {noteError}</p> : null}
 
             {notesError ? (
               <div role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-5 text-rose-950">
@@ -219,11 +284,29 @@ export default function CandidateDetail({ params }: { params: Promise<{ id: stri
                 {notes.map((note) => (
                   <li key={note.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4 sm:p-5">
                     <p className="whitespace-pre-wrap break-words text-sm leading-6 text-slate-800">{note.content}</p>
-                    <p className="mt-3 text-xs font-medium text-slate-500">Registrada el {formatDate(note.created_at)}</p>
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                      <p className="text-xs font-medium text-slate-500">Registrada el {formatDate(note.created_at)}</p>
+                      <button type="button" onClick={() => { setNoteMessage(null); setNoteError(null); deleteConfirmation.request(id, note.id); setNoteToDelete(note); }} disabled={isSavingNote} className="min-h-11 rounded-lg border border-rose-300 bg-white px-3 py-2 text-sm font-semibold text-rose-800 hover:bg-rose-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-800 disabled:opacity-50">
+                        Eliminar nota
+                      </button>
+                    </div>
                   </li>
                 ))}
               </ol>
             )}
+
+            {noteToDelete ? (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" role="presentation" onClick={(event) => { if (event.target === event.currentTarget && !isSavingNote) { deleteConfirmation.cancel(); setNoteToDelete(null); } }}>
+                <section role="alertdialog" aria-modal="true" aria-labelledby="delete-note-heading" aria-describedby="delete-note-description" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+                  <h3 id="delete-note-heading" className="text-xl font-semibold text-slate-950">¿Eliminar esta nota?</h3>
+                  <p id="delete-note-description" className="mt-2 break-words text-sm leading-6 text-slate-700">Esta acción no se puede deshacer. Se eliminará la nota «{noteToDelete.content}».</p>
+                  <div className="mt-6 flex flex-col-reverse justify-end gap-3 sm:flex-row">
+                    <button type="button" onClick={() => { deleteConfirmation.cancel(); setNoteToDelete(null); }} disabled={isSavingNote} className="min-h-11 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-700 disabled:opacity-50">Cancelar</button>
+                    <button type="button" onClick={() => void confirmDeleteNote()} disabled={isSavingNote} className="min-h-11 rounded-lg bg-rose-800 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-rose-900 disabled:opacity-50">{isSavingNote ? "Eliminando…" : "Confirmar eliminación"}</button>
+                  </div>
+                </section>
+              </div>
+            ) : null}
           </section>
         </>
       ) : null}

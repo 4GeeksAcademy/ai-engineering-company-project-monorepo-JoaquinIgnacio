@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { EMPTY_CANDIDATE_FORM, toCandidateCreate, validateCandidateForm } from "../.test-dist/src/lib/candidates/validation.js";
-import { ApiError, createCandidate, updateCandidateStage, updateCandidateStatus } from "../.test-dist/src/lib/api/client.js";
+import { ApiError, createCandidate, createRecordNote, deleteRecordNote, updateCandidateStage, updateCandidateStatus } from "../.test-dist/src/lib/api/client.js";
 import { createCandidateUpdateActions } from "../.test-dist/src/lib/candidates/updates.js";
+import { createNoteActions, createNoteDeleteConfirmation } from "../.test-dist/src/lib/candidates/notes.js";
 
 const validForm = {
   ...EMPTY_CANDIDATE_FORM,
@@ -200,4 +201,147 @@ test("el PATCH de etapa conserva la etapa anterior al recibir HTTP 422", async (
   });
   assert.equal(displayedRecord.stage, "pending");
   assert.equal(actions.isSaving, false);
+});
+
+test("createRecordNote envía POST al registro codificado y solo el contenido documentado", async () => {
+  const originalUrl = process.env.NEXT_PUBLIC_API_URL;
+  const originalFetch = global.fetch;
+  process.env.NEXT_PUBLIC_API_URL = "https://api.example.invalid/v1/";
+  let captured;
+  global.fetch = async (url, init) => {
+    captured = { url, init };
+    return new Response(JSON.stringify({ message: "created" }), { status: 201, headers: { "Content-Type": "application/json" } });
+  };
+
+  try {
+    await createRecordNote("record/id", { content: "Llamada de prueba" });
+    assert.equal(captured.url, "https://api.example.invalid/v1/records/record%2Fid/notes");
+    assert.equal(captured.init.method, "POST");
+    assert.equal(captured.init.headers["Content-Type"], "application/json");
+    assert.deepEqual(JSON.parse(captured.init.body), { content: "Llamada de prueba" });
+  } finally {
+    global.fetch = originalFetch;
+    if (originalUrl === undefined) delete process.env.NEXT_PUBLIC_API_URL;
+    else process.env.NEXT_PUBLIC_API_URL = originalUrl;
+  }
+});
+
+test("deleteRecordNote usa DELETE con ambos IDs codificados y acepta 204 vacío", async () => {
+  const originalUrl = process.env.NEXT_PUBLIC_API_URL;
+  const originalFetch = global.fetch;
+  process.env.NEXT_PUBLIC_API_URL = "https://api.example.invalid/v1";
+  let captured;
+  global.fetch = async (url, init) => {
+    captured = { url, init };
+    return new Response(null, { status: 204 });
+  };
+
+  try {
+    await deleteRecordNote("record/id", "note/id");
+    assert.equal(captured.url, "https://api.example.invalid/v1/records/record%2Fid/notes/note%2Fid");
+    assert.equal(captured.init.method, "DELETE");
+    assert.equal(captured.init.body, undefined);
+  } finally {
+    global.fetch = originalFetch;
+    if (originalUrl === undefined) delete process.env.NEXT_PUBLIC_API_URL;
+    else process.env.NEXT_PUBLIC_API_URL = originalUrl;
+  }
+});
+
+test("un error 422 simulado de creación de nota conserva payload HTTPValidationError", async () => {
+  const originalUrl = process.env.NEXT_PUBLIC_API_URL;
+  const originalFetch = global.fetch;
+  process.env.NEXT_PUBLIC_API_URL = "https://api.example.invalid/v1";
+  global.fetch = async () => new Response(JSON.stringify({ detail: [{ loc: ["body", "content"], msg: "String should have at least 1 character", type: "string_too_short" }] }), {
+    status: 422,
+    statusText: "Unprocessable Entity",
+    headers: { "Content-Type": "application/json" },
+  });
+
+  try {
+    await assert.rejects(createRecordNote("record-id", { content: " " }), (error) => {
+      assert.ok(error instanceof ApiError);
+      assert.equal(error.status, 422);
+      assert.equal(error.payload.detail[0].loc[1], "content");
+      return true;
+    });
+  } finally {
+    global.fetch = originalFetch;
+    if (originalUrl === undefined) delete process.env.NEXT_PUBLIC_API_URL;
+    else process.env.NEXT_PUBLIC_API_URL = originalUrl;
+  }
+});
+
+test("acciones de nota refrescan y confirman la lista solo después de una escritura exitosa", async () => {
+  const oldNote = { id: "old", content: "Anterior" };
+  const newNotes = [oldNote, { id: "new", content: "Nueva" }];
+  const confirmed = [];
+  const messages = [];
+  let writes = 0;
+  const actions = createNoteActions({
+    create: async (recordId, content) => { writes += 1; assert.equal(recordId, "record-id"); assert.equal(content, "Nota nueva"); },
+    remove: async () => { writes += 1; },
+    reload: async () => ({ data: newNotes, meta: { total: 2 } }),
+    confirmCreated: (notes) => confirmed.push(notes),
+    confirmDeleted: (notes) => confirmed.push(notes),
+    setSaving: () => undefined,
+    setMessage: (message) => messages.push(message),
+  });
+
+  assert.equal(await actions.create("record-id", "Nota nueva"), true);
+  assert.deepEqual(confirmed, [newNotes]);
+  assert.equal(messages.at(-1), "Nota añadida correctamente.");
+  assert.equal(writes, 1);
+});
+
+test("un fallo de escritura de nota no modifica notas mostradas ni inicia GET de refresco", async () => {
+  const displayed = [{ id: "note-id", content: "Nota existente" }];
+  let reloadCalls = 0;
+  let saving = false;
+  const actions = createNoteActions({
+    create: async () => { throw new ApiError("Invalid note", 422, { detail: [] }); },
+    remove: async () => undefined,
+    reload: async () => { reloadCalls += 1; return { data: [], meta: { total: 0 } }; },
+    confirmCreated: () => { displayed.length = 0; },
+    confirmDeleted: () => { displayed.length = 0; },
+    setSaving: (value) => { saving = value; },
+    setMessage: () => undefined,
+  });
+
+  await assert.rejects(actions.create("record-id", "No válida"), (error) => error.status === 422);
+  assert.deepEqual(displayed, [{ id: "note-id", content: "Nota existente" }]);
+  assert.equal(reloadCalls, 0);
+  assert.equal(saving, false);
+});
+
+test("acciones serializadas rechazan una segunda escritura mientras hay otra activa", async () => {
+  let resolveCreate;
+  let writes = 0;
+  const actions = createNoteActions({
+    create: async () => { writes += 1; await new Promise((resolve) => { resolveCreate = resolve; }); },
+    remove: async () => { writes += 1; },
+    reload: async () => ({ data: [], meta: { total: 0 } }),
+    confirmCreated: () => undefined,
+    confirmDeleted: () => undefined,
+    setSaving: () => undefined,
+    setMessage: () => undefined,
+  });
+
+  const first = actions.create("record-id", "Primera");
+  assert.equal(await actions.remove("record-id", "note-id"), false);
+  assert.equal(writes, 1);
+  resolveCreate();
+  assert.equal(await first, true);
+});
+
+test("cancelar la confirmación de borrado no emite DELETE; confirmar habilita un solo ID", () => {
+  const confirmation = createNoteDeleteConfirmation();
+  confirmation.request("record-id", "note-id");
+  confirmation.cancel();
+  assert.equal(confirmation.getPending(), null);
+
+  confirmation.request("record/id", "note/id");
+  assert.deepEqual(confirmation.getPending(), { recordId: "record/id", noteId: "note/id" });
+  confirmation.complete();
+  assert.equal(confirmation.getPending(), null);
 });

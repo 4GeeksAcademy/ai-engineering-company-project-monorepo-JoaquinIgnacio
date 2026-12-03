@@ -48,7 +48,7 @@ Base: `https://playground.4geeks.com/tracker/api/v1`; documentación: [Swagger U
 ### Notas
 
 - `GET /records/:id/notes`: devuelve `{ data: [{ id, record_id, content, created_at }], meta: { total } }` según consulta real. Cada identificador y fecha es string; `content` es string.
-- `POST /records/:id/notes`: cuerpo `NoteCreate` requerido con `content: string` de longitud mínima 1; responde 201. No se documenta el schema del cuerpo de respuesta.
+- `POST /records/:id/notes`: cuerpo `NoteCreate` requerido con `content: string` de longitud mínima 1; responde 201. No se documenta el schema del cuerpo de respuesta, por lo que tras el éxito la UI vuelve a cargar las notas mediante GET y no presupone una nota en la respuesta.
 - `DELETE /records/:id/notes/:note_id`: requiere ambos IDs en path y responde 204 sin cuerpo.
 
 Los endpoints documentan 422 para errores de validación. `HTTPValidationError.detail` es un array de `{ loc: (string | integer)[], msg: string, type: string }`.
@@ -63,8 +63,8 @@ Los endpoints documentan 422 para errores de validación. `HTTPValidationError.d
 | `PUT /records/:id`                   | `RecordCreate` requerido; 200 `RecordOut`                                            | Pospuesta: reemplazo puede afectar status/stage |
 | `PATCH /records/:id`                 | `RecordPatch` opcional: status y/o stage; 200 `RecordOut`, 422 `HTTPValidationError` | Estado y etapa actualizables desde detalle      |
 | `GET /records/:id/notes`             | ID string; schema omitido                                                            | Implementada en cliente tipado                  |
-| `POST /records/:id/notes`            | contenido requerido; 201                                                             | Tipo definido; no hay función de escritura      |
-| `DELETE /records/:id/notes/:note_id` | IDs string; 204                                                                      | No implementada                                 |
+| `POST /records/:id/notes`            | contenido requerido; 201                                                             | Crear nota desde el detalle                     |
+| `DELETE /records/:id/notes/:note_id` | IDs string; 204                                                                      | Eliminar nota con confirmación desde detalle    |
 
 La creación usa únicamente `POST /records`; las actualizaciones de flujo usan `PATCH /records/:id`, enviando exclusivamente `{ status }` o `{ stage }`. Las pruebas sustituyen `fetch` con mocks y no acceden a la API compartida. No se realizaron llamadas de escritura durante la implementación/verificación ni se modificaron registros remotos.
 
@@ -76,7 +76,7 @@ La edición de perfil queda pospuesta: OpenAPI describe `PUT /records/:id` como 
 - Tailwind CSS v4.
 - `fetch` nativo; no se añade Redux, Zustand, Jotai ni un gestor externo de estado.
 - La variable `NEXT_PUBLIC_API_URL` configura el endpoint API. Es pública por diseño; no colocar credenciales en esta variable.
-- `src/lib/api/client.ts` concentra lecturas GET, POST de registro y PATCH de estado/etapa, parámetros de filtros/paginación, errores HTTP tipados y normalización de la URL.
+- `src/lib/api/client.ts` concentra lecturas GET, POST de registro y notas, PATCH de estado/etapa, DELETE de notas, parámetros de filtros/paginación, errores HTTP tipados y normalización de la URL.
 - Los valores TypeScript no inventan enums: estado y etapa usan los valores verificados de la tabla del briefing y filtros OpenAPI.
 
 ## Estructura
@@ -139,7 +139,7 @@ npm test
 - Las notas se solicitan únicamente en el detalle con `GET /records/{id}/notes`. Se muestran contenido y fecha; la respuesta vacía presenta un estado sin notas.
 - Carga, reintento y errores están diferenciados para el detalle y las notas. Un 404 de detalle se presenta como candidatura no encontrada y permite regresar al listado.
 - Estado y etapa usan etiquetas españolas; no se muestran sus valores internos como etiquetas.
-- El alcance es estrictamente de lectura. No se implementaron escrituras ni formularios de notas.
+- En la etapa inicial, el alcance de notas fue estrictamente de lectura; su gestión se añadió posteriormente en Etapa 5B.
 
 ### Advertencia de lockfiles de Next/Turbopack
 
@@ -162,6 +162,14 @@ La app y el paquete raíz son proyectos npm independientes: el `package-lock.jso
 - Los errores HTTP/validación y de conexión se informan sin alterar el valor anterior. Estado y etapa se pueden cambiar independientemente, sin reglas de transición inventadas.
 - Los tests son locales con `fetch` simulado; la verificación de escritura contra API compartida queda pendiente de autorización.
 
+## Etapa 5B: gestión de notas en detalle
+
+- El formulario de notas existe únicamente en el detalle; valida contenido no vacío tras recortar espacios y envía `POST /records/{id}/notes` con `{ content }`.
+- OpenAPI documenta 201 pero no el schema de respuesta POST. La UI vuelve a consultar `GET /records/{id}/notes` tras el éxito y no inventa un objeto de respuesta.
+- Cada nota permite iniciar su eliminación mediante un diálogo accesible que pide confirmación explícita. Cancelar/cerrar no ejecuta DELETE; confirmar envía `DELETE /records/{id}/notes/{note_id}`, acepta 204 y recarga las notas.
+- Las escrituras se serializan para evitar duplicados. Un fallo conserva la lista y el texto de nota; si la escritura tuvo éxito pero falla el GET posterior, se informa que la operación se completó y se puede actualizar la información sin invitar a repetir la escritura.
+- Las pruebas usan exclusivamente `fetch` simulado y cubren métodos, rutas/IDs codificados, payload, 422, 204, refresco, retención ante error y bloqueo de duplicados. No se escribieron datos en la API compartida.
+
 ## Estado actual
 
-**Etapa 5A — creación y actualización de estado/etapa habilitadas; edición general pospuesta.** Las notas siguen en solo lectura; no se implementa gestión de notas, eliminación ni filtro por vacante/puesto. No hay proxy CORS.
+**Etapa 5B — registro de candidaturas, actualización de estado/etapa y gestión de notas habilitados; edición general pospuesta.** La gestión de notas se limita al detalle. No se implementa eliminación de candidaturas ni filtro por vacante/puesto. No hay proxy CORS.

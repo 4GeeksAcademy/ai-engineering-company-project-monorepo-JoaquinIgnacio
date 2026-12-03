@@ -5,6 +5,7 @@ import type {
   CandidateQuery,
   CandidateCreate,
   CandidateRecord,
+  NoteCreate,
   NotesResponse,
   PaginatedRecords,
 } from "@/types/models";
@@ -28,7 +29,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function request<T>(path: string, init?: RequestInit, allowEmptyBody = false): Promise<T> {
   const response = await fetch(`${getApiBaseUrl()}${path}`, {
     ...init,
     headers: {
@@ -57,7 +58,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     return undefined as T;
   }
 
-  return (await response.json()) as T;
+  try {
+    return (await response.json()) as T;
+  } catch (error) {
+    if (allowEmptyBody) return undefined as T;
+    throw error;
+  }
 }
 
 function queryString(query: CandidateQuery = {}): string {
@@ -139,6 +145,27 @@ export function getRecord(id: string): Promise<CandidateRecord> {
 
 export function getRecordNotes(id: string): Promise<NotesResponse> {
   return request<NotesResponse>(`/records/${encodeURIComponent(id)}/notes`);
+}
+
+/** POST /records/{id}/notes returns 201; OpenAPI does not define its body. */
+export function createRecordNote(id: string, note: NoteCreate): Promise<void> {
+  return request<void>(
+    `/records/${encodeURIComponent(id)}/notes`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(note),
+    },
+    true,
+  );
+}
+
+/** DELETE /records/{id}/notes/{note_id} returns 204 without a body. */
+export function deleteRecordNote(id: string, noteId: string): Promise<void> {
+  return request<void>(
+    `/records/${encodeURIComponent(id)}/notes/${encodeURIComponent(noteId)}`,
+    { method: "DELETE" },
+  );
 }
 
 export function createCandidate(candidate: CandidateCreate): Promise<CandidateRecord> {
