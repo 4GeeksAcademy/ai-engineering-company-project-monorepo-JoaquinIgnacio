@@ -80,6 +80,7 @@ El primer POST del ensayo usó `@example.invalid` y fue rechazado por la API con
 - La variable `NEXT_PUBLIC_API_URL` configura el endpoint API. Es pública por diseño; no colocar credenciales en esta variable.
 - `src/lib/api/client.ts` concentra lecturas GET, POST de registro/notas, PUT de edición, PATCH de estado/etapa, DELETE de notas, parámetros de filtros/paginación, errores HTTP tipados y normalización de la URL.
 - Los valores TypeScript no inventan enums: estado y etapa usan los valores verificados de la tabla del briefing y filtros OpenAPI.
+- La evidencia real de filtros GET y el ensayo autorizado de PUT se detallan arriba. El usuario confirma que completó satisfactoriamente las pruebas funcionales manuales del proyecto; las pruebas automatizadas de esta app usan `fetch` simulado.
 
 ## Estructura
 
@@ -92,8 +93,8 @@ uis/talent-pipeline-tracker/
 │   ├── layout.tsx               # Layout y metadatos en español
 │   └── globals.css              # Estilos globales Tailwind
 ├── src/
-│   ├── components/candidates/   # Listado, detalle, flujo y registro
-│   ├── lib/api/client.ts        # Cliente GET, POST y PATCH de flujo
+│   ├── components/candidates/   # Listado, detalle, flujo, registro y edición
+│   ├── lib/api/client.ts        # Cliente API GET, POST, PUT, PATCH y DELETE de notas
 │   ├── lib/candidates/          # Validación y acciones de actualización
 │   └── types/models.ts          # Modelos y tipos del contrato API
 ├── public/                      # Recursos estáticos de Next
@@ -114,7 +115,13 @@ cp .env.example .env.local
 npm run dev
 ```
 
-Abre `http://localhost:3000`. El archivo `.env.local` está ignorado por Git y debe conservarse privado. También puedes configurar `NEXT_PUBLIC_API_URL` como variable de entorno antes de iniciar. La API verificada es pública y no requiere credenciales en el contrato consultado.
+Configura la API en `.env.local` (o en el entorno del proceso):
+
+```dotenv
+NEXT_PUBLIC_API_URL=https://playground.4geeks.com/tracker/api/v1
+```
+
+Abre `http://localhost:3000`. El archivo `.env.local` está ignorado por Git y debe conservarse privado. La API verificada es pública y no requiere credenciales en el contrato consultado.
 
 Comandos disponibles:
 
@@ -125,16 +132,18 @@ npm run build
 npm test
 ```
 
-## Etapa 2 implementada: consulta de candidaturas
+## Funcionalidades implementadas
 
-- Listado de todos los registros de la API, recuperando sus páginas y mostrando nombre, email, puesto, estado y etapa.
+### Listado, búsqueda, filtros y paginación
+
+- Listado paginado de candidaturas, mostrando nombre, email, puesto, estado y etapa.
 - Búsqueda por nombre/email y filtros por estado/etapa mediante `GET /records` con parámetros API. La URL conserva `search`, `status`, `stage`, `page` y `limit`; cambios de filtro reinician `page=1`, y la paginación conserva filtros y actualiza URL sin recarga completa.
 - La vista consume una página API a la vez; los filtros se combinan en el servidor/API, no descargando y filtrando localmente todo el conjunto.
 - Estados de carga, error con reintento y resultado vacío.
 - Etiquetas visibles de estado y etapa reutilizadas desde la tabla del briefing; los valores internos crudos no se presentan como etiquetas.
 - Actualización manual del listado mediante GET.
 
-## Etapa 3 implementada: detalle y consulta de notas
+### Detalle y consulta de notas
 
 - El nombre de cada candidatura enlaza a `/candidates/{id}` usando su ID real; el listado conserva solo los campos tabulares y no muestra notas.
 - El detalle usa `GET /records/{id}` y muestra los campos del `RecordOut` real: contacto, puesto, experiencia, enlaces de perfil/CV, fechas, estado, etapa y contador de notas.
@@ -147,14 +156,14 @@ npm test
 
 La app y el paquete raíz son proyectos npm independientes: el `package-lock.json` local resuelve `talent-pipeline-tracker` y sus dependencias; el lockfile raíz corresponde a `nexova-domain-models` y no declara dependencias runtime. Ambos lockfiles se conservan, sin regenerar ni eliminar el del otro proyecto. La guía instalada de Next.js recomienda acotar `turbopack.root` en monorepos; `next.config.ts` fija esa raíz a la carpeta de la app con una ruta derivada del propio archivo de configuración. El lockfile local se incluye para reproducir las dependencias de esta app.
 
-## Etapa 4 implementada parcialmente: registro de candidaturas
+### Creación de candidaturas
 
 - El listado enlaza al formulario `/candidates/new`, que recoge los campos de `RecordCreate`.
 - Validación local accesible de requeridos, email, experiencia numérica y URLs opcionales HTTP(S), sin imponer rangos no documentados; URLs vacías se envían como `null`.
 - `POST /records` pasa por el cliente centralizado; el formulario bloquea dobles envíos, muestra errores API y éxito con navegación a detalle o listado.
 - Tests locales con `fetch` mockeado y valores ficticios; no escriben en la API compartida.
 
-## Etapa 4B: edición de datos generales
+### Edición de datos generales
 
 - Formulario compartido de edición prellenado desde GET; valida antes de enviar, bloquea doble envío, informa error, PUT exitoso navega al detalle con App Router y cancelación vuelve al detalle sin guardar.
 - `PUT /records/{id}` envía el `RecordCreate` completo, sin incluir estado/etapa/notas. La secuencia real descrita anteriormente confirmó la preservación de esos campos para el caso ensayado. No se implementa PUT seguido de PATCH para restaurar estado.
@@ -162,14 +171,14 @@ La app y el paquete raíz son proyectos npm independientes: el `package-lock.jso
 
 `npm test` compila los módulos bajo prueba y ejecuta validaciones/payload/API simulada. También se usan `npx tsc --noEmit`, `npm run lint` y `npm run build`.
 
-## Etapa 5A: actualización de estado y etapa
+### Actualización de estado y etapa
 
 - El detalle permite cambiar el estado y la etapa con selectores accesibles; las opciones muestran etiquetas en español y solo incluyen los valores permitidos por briefing/OpenAPI.
 - Cada control envía su propio campo mediante `PATCH /records/{id}` y aplica el `RecordOut` retornado únicamente tras respuesta exitosa. Un valor sin cambios no genera solicitud; los controles se bloquean durante guardado para evitar duplicados.
 - Los errores HTTP/validación y de conexión se informan sin alterar el valor anterior. Estado y etapa se pueden cambiar independientemente, sin reglas de transición inventadas.
-- Los tests son locales con `fetch` simulado; la verificación de escritura contra API compartida queda pendiente de autorización.
+- Los tests automatizados de escritura usan `fetch` simulado. El usuario confirma que las pruebas funcionales manuales, incluida la interacción de la aplicación, se completaron satisfactoriamente. El ensayo autorizado de PUT contra el playground está documentado arriba; no se atribuye a ese ensayo específico una prueba directa PATCH contra la API.
 
-## Etapa 5B: gestión de notas en detalle
+### Gestión de notas en detalle
 
 - El formulario de notas existe únicamente en el detalle; valida contenido no vacío tras recortar espacios y envía `POST /records/{id}/notes` con `{ content }`.
 - OpenAPI documenta 201 pero no el schema de respuesta POST. La UI vuelve a consultar `GET /records/{id}/notes` tras el éxito y no inventa un objeto de respuesta.
@@ -184,3 +193,5 @@ GETs de solo lectura al playground respondieron 200 para filtros separados y com
 ## Estado actual
 
 **Hito 3 — consulta API con filtros URL, registro, edición de datos generales, actualización de estado/etapa y notas habilitados.** La API compartida no ofrece filtro de vacante, por eso se muestran todas las candidaturas que resultan de las consultas. La edición general usa PUT y su preservación de status/stage/notas fue observada en una prueba propia, con limitaciones registradas. Las notas se gestionan solo desde detalle. No se implementa eliminación de candidaturas ni proxy CORS.
+
+La validación automatizada final registrada para esta entrega es `npm test` (20/20), `npm run lint`, `npx tsc --noEmit` y `npm run build`; la validación manual funcional fue confirmada por el usuario. Ejecutar los comandos desde `uis/talent-pipeline-tracker/`.

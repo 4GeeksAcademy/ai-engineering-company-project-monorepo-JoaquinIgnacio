@@ -2,6 +2,14 @@
 
 > Registro vivo del trabajo verificable en este repositorio. Actualizarlo cuando cambie el alcance, se añadan entregables o se ejecuten validaciones. Distingue archivos presentes en el árbol de trabajo de cambios confirmados en Git; no registra como realizadas implementaciones, pruebas o despliegues sin evidencia.
 
+## Cierre del Hito 3 — Talent Pipeline Tracker (2026-12-03)
+
+- **Estado funcional:** completado. El usuario confirma que realizó satisfactoriamente todas las pruebas funcionales manuales. La cobertura incluye listado, búsqueda/filtros/paginación por URL, detalle, creación POST, edición PUT, actualización PATCH de estado y etapa, notas GET/POST/DELETE, estados de carga/éxito/error y navegación App Router.
+- **Pruebas automatizadas de la app** (`uis/talent-pipeline-tracker`), reejecutadas en esta revisión documental: `npm test` pasó **20/20**; `npm run lint`, `npx tsc --noEmit` y `npm run build` pasaron. La suite del monorepo raíz también había pasado 71/71, pero no sustituye la suite específica de la app.
+- **Evidencia de escritura real disponible:** un registro académico ficticio propio y una nota se crearon para el ensayo autorizado de PUT; tras comprobar la preservación observada de estado/etapa/notas, se eliminó la nota (204), GET confirmó lista vacía, se eliminó el registro (204) y GET final confirmó 404. El intento previo con `@example.invalid` devolvió 422 y no creó registro. Los demás tests de escritura automatizados usan `fetch` mock. No se afirma más allá de estas evidencias que nunca pudiera quedar otro dato de prueba.
+- **Limitaciones:** la preservación de `status`, `stage`, notas y `applied_at` con PUT se observó empíricamente en un caso; OpenAPI no la garantiza y no se ensayaron propiedades omitidas/nulas ni concurrencia. La API compartida no documenta filtro por vacante. El usuario confirma pruebas manuales funcionales satisfactorias; no se registra automatización de navegador.
+- **Documentación:** README de la app y este registro actualizados para el cierre. `git diff --check` pasó. Pendiente al redactar esta entrada: commit documental y push con verificación de SHA remoto.
+
 ## Estado actual
 
 - **Fecha de esta actualización:** 2026-10-15.
