@@ -16,6 +16,7 @@
   "include": [
     "src/lib/api/client.ts",
     "src/lib/candidates/validation.ts",
+    "src/lib/candidates/updates.ts",
     "src/types/models.ts"
   ]
 }

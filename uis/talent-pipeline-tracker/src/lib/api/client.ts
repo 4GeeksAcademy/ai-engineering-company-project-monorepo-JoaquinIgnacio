@@ -1,5 +1,7 @@
 import type {
   ApiErrorPayload,
+  CandidateStage,
+  CandidateStatus,
   CandidateQuery,
   CandidateCreate,
   CandidateRecord,
@@ -144,5 +146,21 @@ export function createCandidate(candidate: CandidateCreate): Promise<CandidateRe
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(candidate),
+  });
+}
+
+export function updateCandidateStatus(id: string, status: CandidateStatus): Promise<CandidateRecord> {
+  return request<CandidateRecord>(`/records/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ status }),
+  });
+}
+
+export function updateCandidateStage(id: string, stage: CandidateStage): Promise<CandidateRecord> {
+  return request<CandidateRecord>(`/records/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ stage }),
   });
 }

@@ -55,20 +55,20 @@ Los endpoints documentan 422 para errores de validación. `HTTPValidationError.d
 
 ### Resumen de operaciones documentadas y de esta base
 
-| Operación                            | Contrato documentado                              | Preparación actual                              |
-| ------------------------------------ | ------------------------------------------------- | ----------------------------------------------- |
-| `GET /records`                       | filtros y paginación; schema de respuesta omitido | Implementada en cliente tipado                  |
-| `GET /records/:id`                   | ID string; schema de respuesta omitido            | Implementada en cliente tipado                  |
-| `POST /records`                      | `RecordCreate` requerido; 201 `RecordOut`         | Creación implementada en cliente y formulario   |
-| `PUT /records/:id`                   | `RecordCreate` requerido; 200 `RecordOut`         | Pospuesta: reemplazo puede afectar status/stage |
-| `PATCH /records/:id`                 | campos opcionales status/stage; 200 `RecordOut`   | Tipo definido; no hay función de escritura      |
-| `GET /records/:id/notes`             | ID string; schema omitido                         | Implementada en cliente tipado                  |
-| `POST /records/:id/notes`            | contenido requerido; 201                          | Tipo definido; no hay función de escritura      |
-| `DELETE /records/:id/notes/:note_id` | IDs string; 204                                   | No implementada                                 |
+| Operación                            | Contrato documentado                                                                 | Preparación actual                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------ | ----------------------------------------------- |
+| `GET /records`                       | filtros y paginación; schema de respuesta omitido                                    | Implementada en cliente tipado                  |
+| `GET /records/:id`                   | ID string; schema de respuesta omitido                                               | Implementada en cliente tipado                  |
+| `POST /records`                      | `RecordCreate` requerido; 201 `RecordOut`                                            | Creación implementada en cliente y formulario   |
+| `PUT /records/:id`                   | `RecordCreate` requerido; 200 `RecordOut`                                            | Pospuesta: reemplazo puede afectar status/stage |
+| `PATCH /records/:id`                 | `RecordPatch` opcional: status y/o stage; 200 `RecordOut`, 422 `HTTPValidationError` | Estado y etapa actualizables desde detalle      |
+| `GET /records/:id/notes`             | ID string; schema omitido                                                            | Implementada en cliente tipado                  |
+| `POST /records/:id/notes`            | contenido requerido; 201                                                             | Tipo definido; no hay función de escritura      |
+| `DELETE /records/:id/notes/:note_id` | IDs string; 204                                                                      | No implementada                                 |
 
-La creación usa únicamente `POST /records`; las pruebas sustituyen `fetch` con mocks y no acceden a la API compartida. No se realizaron llamadas de escritura durante la implementación/verificación ni se modificaron registros remotos.
+La creación usa únicamente `POST /records`; las actualizaciones de flujo usan `PATCH /records/:id`, enviando exclusivamente `{ status }` o `{ stage }`. Las pruebas sustituyen `fetch` con mocks y no acceden a la API compartida. No se realizaron llamadas de escritura durante la implementación/verificación ni se modificaron registros remotos.
 
-La edición de perfil queda pospuesta: OpenAPI describe `PUT /records/:id` como reemplazo con `RecordCreate`, que no incluye `status` ni `stage`, mientras `PATCH` solo acepta esos campos del flujo. Hasta confirmar la preservación segura del flujo, no hay UI de edición ni llamadas PUT/PATCH.
+La edición de perfil queda pospuesta: OpenAPI describe `PUT /records/:id` como reemplazo con `RecordCreate`, que no incluye `status` ni `stage`. La etapa de estado/etapa emplea exclusivamente PATCH; no se añaden llamadas PUT.
 
 ## Tecnologías y decisiones
 
@@ -76,7 +76,7 @@ La edición de perfil queda pospuesta: OpenAPI describe `PUT /records/:id` como 
 - Tailwind CSS v4.
 - `fetch` nativo; no se añade Redux, Zustand, Jotai ni un gestor externo de estado.
 - La variable `NEXT_PUBLIC_API_URL` configura el endpoint API. Es pública por diseño; no colocar credenciales en esta variable.
-- `src/lib/api/client.ts` concentra lecturas GET y el POST de registro, parámetros de filtros/paginación, errores HTTP tipados y normalización de la URL.
+- `src/lib/api/client.ts` concentra lecturas GET, POST de registro y PATCH de estado/etapa, parámetros de filtros/paginación, errores HTTP tipados y normalización de la URL.
 - Los valores TypeScript no inventan enums: estado y etapa usan los valores verificados de la tabla del briefing y filtros OpenAPI.
 
 ## Estructura
@@ -90,9 +90,9 @@ uis/talent-pipeline-tracker/
 │   ├── layout.tsx               # Layout y metadatos en español
 │   └── globals.css              # Estilos globales Tailwind
 ├── src/
-│   ├── components/candidates/   # Listado, detalle y formulario de registro
-│   ├── lib/api/client.ts        # Cliente GET y POST de registro
-│   ├── lib/candidates/validation.ts # Validación y mapeo del formulario
+│   ├── components/candidates/   # Listado, detalle, flujo y registro
+│   ├── lib/api/client.ts        # Cliente GET, POST y PATCH de flujo
+│   ├── lib/candidates/          # Validación y acciones de actualización
 │   └── types/models.ts          # Modelos y tipos del contrato API
 ├── public/                      # Recursos estáticos de Next
 ├── .env.example                 # Configuración API de ejemplo
@@ -155,6 +155,13 @@ La app y el paquete raíz son proyectos npm independientes: el `package-lock.jso
 
 `npm test` compila los módulos bajo prueba y ejecuta validaciones/payload/API simulada. También se usan `npx tsc --noEmit`, `npm run lint` y `npm run build`.
 
+## Etapa 5A: actualización de estado y etapa
+
+- El detalle permite cambiar el estado y la etapa con selectores accesibles; las opciones muestran etiquetas en español y solo incluyen los valores permitidos por briefing/OpenAPI.
+- Cada control envía su propio campo mediante `PATCH /records/{id}` y aplica el `RecordOut` retornado únicamente tras respuesta exitosa. Un valor sin cambios no genera solicitud; los controles se bloquean durante guardado para evitar duplicados.
+- Los errores HTTP/validación y de conexión se informan sin alterar el valor anterior. Estado y etapa se pueden cambiar independientemente, sin reglas de transición inventadas.
+- Los tests son locales con `fetch` simulado; la verificación de escritura contra API compartida queda pendiente de autorización.
+
 ## Estado actual
 
-**Etapa 4 — registro habilitado; edición pospuesta.** El listado y detalle conservan las capacidades de consulta; el formulario permite registrar vía POST. Actualización de estado/etapa y escritura/eliminación de notas siguen fuera de alcance. No hay filtro por vacante/puesto ni proxy CORS.
+**Etapa 5A — creación y actualización de estado/etapa habilitadas; edición general pospuesta.** Las notas siguen en solo lectura; no se implementa gestión de notas, eliminación ni filtro por vacante/puesto. No hay proxy CORS.

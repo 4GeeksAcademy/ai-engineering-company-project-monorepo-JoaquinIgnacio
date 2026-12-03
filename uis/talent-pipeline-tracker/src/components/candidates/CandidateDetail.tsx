@@ -4,6 +4,7 @@ import Link from "next/link";
 import { use, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { ApiError, getRecord, getRecordNotes } from "@/lib/api/client";
+import WorkflowControls from "@/components/candidates/WorkflowControls";
 import {
   CANDIDATE_STAGES,
   CANDIDATE_STAGE_LABELS,
@@ -163,6 +164,8 @@ export default function CandidateDetail({ params }: { params: Promise<{ id: stri
               </span>
             </div>
           </header>
+
+          <WorkflowControls record={record} onConfirmed={setRecord} />
 
           <section aria-labelledby="candidate-data-heading" className="mt-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
             <h2 id="candidate-data-heading" className="text-xl font-semibold text-slate-950">Información de la candidatura</h2>
