@@ -82,10 +82,12 @@ En esta etapa no se realizaron llamadas `POST`, `PUT`, `PATCH` ni `DELETE` y no 
 ```text
 uis/talent-pipeline-tracker/
 ├── app/                         # Rutas App Router y composición
-│   ├── page.tsx                 # Página inicial de estado del hito
+│   ├── page.tsx                 # Listado de candidaturas
+│   ├── candidates/[id]/page.tsx # Detalle dinámico de candidatura
 │   ├── layout.tsx               # Layout y metadatos en español
 │   └── globals.css              # Estilos globales Tailwind
 ├── src/
+│   ├── components/candidates/   # Listado y detalle con notas de lectura
 │   ├── lib/api/client.ts        # Cliente centralizado y solo GET
 │   └── types/models.ts          # Modelos y tipos del contrato API
 ├── public/                      # Recursos estáticos de Next
@@ -94,7 +96,7 @@ uis/talent-pipeline-tracker/
 └── README.md
 ```
 
-La estructura puede ampliarse con `app/candidates/[id]/page.tsx`, `src/components/{candidates,layout,ui}/` y `src/hooks/` cuando los flujos aporten valor; no se crearon carpetas vacías ni componentes/formularios prematuramente.
+La ruta dinámica utiliza el ID de la candidatura devuelto por la API. Los `params` se resuelven bajo `Suspense`, compatible con Next.js 16 y Cache Components.
 
 ## Configuración y ejecución
 
@@ -125,6 +127,19 @@ npm run build
 - Etiquetas visibles de estado y etapa reutilizadas desde la tabla del briefing; los valores internos crudos no se presentan como etiquetas.
 - Actualización manual del listado mediante GET.
 
+## Etapa 3 implementada: detalle y consulta de notas
+
+- El nombre de cada candidatura enlaza a `/candidates/{id}` usando su ID real; el listado conserva solo los campos tabulares y no muestra notas.
+- El detalle usa `GET /records/{id}` y muestra los campos del `RecordOut` real: contacto, puesto, experiencia, enlaces de perfil/CV, fechas, estado, etapa y contador de notas.
+- Las notas se solicitan únicamente en el detalle con `GET /records/{id}/notes`. Se muestran contenido y fecha; la respuesta vacía presenta un estado sin notas.
+- Carga, reintento y errores están diferenciados para el detalle y las notas. Un 404 de detalle se presenta como candidatura no encontrada y permite regresar al listado.
+- Estado y etapa usan etiquetas españolas; no se muestran sus valores internos como etiquetas.
+- El alcance es estrictamente de lectura. No se implementaron escrituras ni formularios de notas.
+
+### Advertencia de lockfiles de Next/Turbopack
+
+La app y el paquete raíz son proyectos npm independientes: el `package-lock.json` local resuelve `talent-pipeline-tracker` y sus dependencias; el lockfile raíz corresponde a `nexova-domain-models` y no declara dependencias runtime. Ambos lockfiles se conservan, sin regenerar ni eliminar el del otro proyecto. La guía instalada de Next.js recomienda acotar `turbopack.root` en monorepos; `next.config.ts` fija esa raíz a la carpeta de la app con una ruta derivada del propio archivo de configuración. El lockfile local preexistente sigue sin versionarse en esta etapa.
+
 ## Estado actual
 
-**Etapa 2 — listado de solo lectura.** El listado obtiene todas las páginas de candidaturas de la API compartida y permite buscar y filtrar localmente, con paginación y estados de interfaz. No hay filtro por vacante/puesto. Se mantienen fuera de alcance la creación, edición, actualización de estado/etapa, gestión de notas y cualquier escritura a API. No se ha implementado un proxy CORS.
+**Etapa 3 — listado, detalle y consulta de notas, todo de solo lectura.** El listado obtiene todas las páginas de candidaturas de la API compartida y permite buscar y filtrar localmente, con paginación. El detalle consulta la candidatura y sus notas por ID. No hay filtro por vacante/puesto. Se mantienen fuera de alcance la creación, edición, actualización de estado/etapa, escritura/eliminación de notas y cualquier otra mutación API. No se ha implementado un proxy CORS.

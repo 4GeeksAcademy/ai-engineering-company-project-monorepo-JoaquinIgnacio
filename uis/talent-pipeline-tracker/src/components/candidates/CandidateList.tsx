@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   CANDIDATE_STAGES,
   CANDIDATE_STAGE_LABELS,
@@ -268,7 +269,12 @@ export default function CandidateList() {
                   {visibleRecords.map((record) => (
                     <tr key={record.id} className="transition hover:bg-slate-50/80">
                       <td className="px-5 py-4">
-                        <p className="font-semibold text-slate-950">{record.full_name}</p>
+                        <Link
+                          href={`/candidates/${encodeURIComponent(record.id)}`}
+                          className="font-semibold text-emerald-800 underline decoration-emerald-300 underline-offset-4 hover:text-emerald-950 focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
+                        >
+                          {record.full_name}
+                        </Link>
                         <p className="mt-1 text-slate-600">{record.email}</p>
                       </td>
                       <td className="px-5 py-4 font-medium text-slate-700">{record.position}</td>
