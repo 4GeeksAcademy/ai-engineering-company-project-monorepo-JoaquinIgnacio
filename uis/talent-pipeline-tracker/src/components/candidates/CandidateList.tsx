@@ -144,6 +144,9 @@ export default function CandidateList() {
         >
           {isLoading ? "Cargando…" : "Actualizar listado"}
         </button>
+        <Link href="/candidates/new" className="inline-flex min-h-11 items-center justify-center rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-900">
+          Registrar candidatura
+        </Link>
       </div>
 
       <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-[minmax(16rem,2fr)_1fr_1fr_auto] lg:items-end">

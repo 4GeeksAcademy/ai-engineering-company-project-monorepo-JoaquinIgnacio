@@ -1,0 +1,21 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "rootDir": ".",
+    "outDir": ".test-dist",
+  },
+  "include": [
+    "src/lib/api/client.ts",
+    "src/lib/candidates/validation.ts",
+    "src/types/models.ts"
+  ]
+}

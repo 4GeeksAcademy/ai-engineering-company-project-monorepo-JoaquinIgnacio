@@ -153,7 +153,7 @@ export default function CandidateDetail({ params }: { params: Promise<{ id: stri
           <header className="mt-7 rounded-3xl bg-slate-950 px-6 py-7 text-white shadow-lg sm:px-9 sm:py-9">
             <p className="text-sm font-semibold uppercase tracking-[0.14em] text-emerald-300">Detalle de candidatura</p>
             <h1 className="mt-3 break-words text-3xl font-semibold tracking-tight sm:text-4xl">{record.full_name}</h1>
-            <p className="mt-2 text-base text-slate-300">{record.position}</p>
+            <p className="mt-2 text-base text-slate-200">{record.position}</p>
             <div className="mt-5 flex flex-wrap gap-2">
               <span className="inline-flex rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-sm font-semibold text-white">
                 {getStatusLabel(record.status)}

@@ -55,18 +55,20 @@ Los endpoints documentan 422 para errores de validación. `HTTPValidationError.d
 
 ### Resumen de operaciones documentadas y de esta base
 
-| Operación                            | Contrato documentado                              | Preparación actual                           |
-| ------------------------------------ | ------------------------------------------------- | -------------------------------------------- |
-| `GET /records`                       | filtros y paginación; schema de respuesta omitido | Implementada en cliente tipado               |
-| `GET /records/:id`                   | ID string; schema de respuesta omitido            | Implementada en cliente tipado               |
-| `POST /records`                      | `RecordCreate` requerido; 201 `RecordOut`         | Tipos definidos; no hay función de escritura |
-| `PUT /records/:id`                   | `RecordCreate` requerido; 200 `RecordOut`         | Tipos definidos; no hay función de escritura |
-| `PATCH /records/:id`                 | campos opcionales status/stage; 200 `RecordOut`   | Tipo definido; no hay función de escritura   |
-| `GET /records/:id/notes`             | ID string; schema omitido                         | Implementada en cliente tipado               |
-| `POST /records/:id/notes`            | contenido requerido; 201                          | Tipo definido; no hay función de escritura   |
-| `DELETE /records/:id/notes/:note_id` | IDs string; 204                                   | No implementada                              |
+| Operación                            | Contrato documentado                              | Preparación actual                              |
+| ------------------------------------ | ------------------------------------------------- | ----------------------------------------------- |
+| `GET /records`                       | filtros y paginación; schema de respuesta omitido | Implementada en cliente tipado                  |
+| `GET /records/:id`                   | ID string; schema de respuesta omitido            | Implementada en cliente tipado                  |
+| `POST /records`                      | `RecordCreate` requerido; 201 `RecordOut`         | Creación implementada en cliente y formulario   |
+| `PUT /records/:id`                   | `RecordCreate` requerido; 200 `RecordOut`         | Pospuesta: reemplazo puede afectar status/stage |
+| `PATCH /records/:id`                 | campos opcionales status/stage; 200 `RecordOut`   | Tipo definido; no hay función de escritura      |
+| `GET /records/:id/notes`             | ID string; schema omitido                         | Implementada en cliente tipado                  |
+| `POST /records/:id/notes`            | contenido requerido; 201                          | Tipo definido; no hay función de escritura      |
+| `DELETE /records/:id/notes/:note_id` | IDs string; 204                                   | No implementada                                 |
 
-En esta etapa no se realizaron llamadas `POST`, `PUT`, `PATCH` ni `DELETE` y no se modificaron registros remotos.
+La creación usa únicamente `POST /records`; las pruebas sustituyen `fetch` con mocks y no acceden a la API compartida. No se realizaron llamadas de escritura durante la implementación/verificación ni se modificaron registros remotos.
+
+La edición de perfil queda pospuesta: OpenAPI describe `PUT /records/:id` como reemplazo con `RecordCreate`, que no incluye `status` ni `stage`, mientras `PATCH` solo acepta esos campos del flujo. Hasta confirmar la preservación segura del flujo, no hay UI de edición ni llamadas PUT/PATCH.
 
 ## Tecnologías y decisiones
 
@@ -74,7 +76,7 @@ En esta etapa no se realizaron llamadas `POST`, `PUT`, `PATCH` ni `DELETE` y no 
 - Tailwind CSS v4.
 - `fetch` nativo; no se añade Redux, Zustand, Jotai ni un gestor externo de estado.
 - La variable `NEXT_PUBLIC_API_URL` configura el endpoint API. Es pública por diseño; no colocar credenciales en esta variable.
-- `src/lib/api/client.ts` concentra las lecturas GET, parámetros de filtros/paginación, errores HTTP tipados y normalización de la URL.
+- `src/lib/api/client.ts` concentra lecturas GET y el POST de registro, parámetros de filtros/paginación, errores HTTP tipados y normalización de la URL.
 - Los valores TypeScript no inventan enums: estado y etapa usan los valores verificados de la tabla del briefing y filtros OpenAPI.
 
 ## Estructura
@@ -83,12 +85,14 @@ En esta etapa no se realizaron llamadas `POST`, `PUT`, `PATCH` ni `DELETE` y no 
 uis/talent-pipeline-tracker/
 ├── app/                         # Rutas App Router y composición
 │   ├── page.tsx                 # Listado de candidaturas
+│   ├── candidates/new/page.tsx  # Registro de candidatura
 │   ├── candidates/[id]/page.tsx # Detalle dinámico de candidatura
 │   ├── layout.tsx               # Layout y metadatos en español
 │   └── globals.css              # Estilos globales Tailwind
 ├── src/
-│   ├── components/candidates/   # Listado y detalle con notas de lectura
-│   ├── lib/api/client.ts        # Cliente centralizado y solo GET
+│   ├── components/candidates/   # Listado, detalle y formulario de registro
+│   ├── lib/api/client.ts        # Cliente GET y POST de registro
+│   ├── lib/candidates/validation.ts # Validación y mapeo del formulario
 │   └── types/models.ts          # Modelos y tipos del contrato API
 ├── public/                      # Recursos estáticos de Next
 ├── .env.example                 # Configuración API de ejemplo
@@ -116,6 +120,7 @@ Comandos disponibles:
 npx tsc --noEmit
 npm run lint
 npm run build
+npm test
 ```
 
 ## Etapa 2 implementada: consulta de candidaturas
@@ -138,8 +143,18 @@ npm run build
 
 ### Advertencia de lockfiles de Next/Turbopack
 
-La app y el paquete raíz son proyectos npm independientes: el `package-lock.json` local resuelve `talent-pipeline-tracker` y sus dependencias; el lockfile raíz corresponde a `nexova-domain-models` y no declara dependencias runtime. Ambos lockfiles se conservan, sin regenerar ni eliminar el del otro proyecto. La guía instalada de Next.js recomienda acotar `turbopack.root` en monorepos; `next.config.ts` fija esa raíz a la carpeta de la app con una ruta derivada del propio archivo de configuración. El lockfile local preexistente sigue sin versionarse en esta etapa.
+La app y el paquete raíz son proyectos npm independientes: el `package-lock.json` local resuelve `talent-pipeline-tracker` y sus dependencias; el lockfile raíz corresponde a `nexova-domain-models` y no declara dependencias runtime. Ambos lockfiles se conservan, sin regenerar ni eliminar el del otro proyecto. La guía instalada de Next.js recomienda acotar `turbopack.root` en monorepos; `next.config.ts` fija esa raíz a la carpeta de la app con una ruta derivada del propio archivo de configuración. El lockfile local se incluye para reproducir las dependencias de esta app.
+
+## Etapa 4 implementada parcialmente: registro de candidaturas
+
+- El listado enlaza al formulario `/candidates/new`, que recoge los campos de `RecordCreate`.
+- Validación local accesible de requeridos, email, experiencia numérica y URLs opcionales HTTP(S), sin imponer rangos no documentados; URLs vacías se envían como `null`.
+- `POST /records` pasa por el cliente centralizado; el formulario bloquea dobles envíos, muestra errores API y éxito con navegación a detalle o listado.
+- Tests locales con `fetch` mockeado y valores ficticios; no escriben en la API compartida.
+- Edición pospuesta por las semánticas de reemplazo PUT y su posible efecto en status/stage; no se implementó UI ni llamada PUT/PATCH.
+
+`npm test` compila los módulos bajo prueba y ejecuta validaciones/payload/API simulada. También se usan `npx tsc --noEmit`, `npm run lint` y `npm run build`.
 
 ## Estado actual
 
-**Etapa 3 — listado, detalle y consulta de notas, todo de solo lectura.** El listado obtiene todas las páginas de candidaturas de la API compartida y permite buscar y filtrar localmente, con paginación. El detalle consulta la candidatura y sus notas por ID. No hay filtro por vacante/puesto. Se mantienen fuera de alcance la creación, edición, actualización de estado/etapa, escritura/eliminación de notas y cualquier otra mutación API. No se ha implementado un proxy CORS.
+**Etapa 4 — registro habilitado; edición pospuesta.** El listado y detalle conservan las capacidades de consulta; el formulario permite registrar vía POST. Actualización de estado/etapa y escritura/eliminación de notas siguen fuera de alcance. No hay filtro por vacante/puesto ni proxy CORS.

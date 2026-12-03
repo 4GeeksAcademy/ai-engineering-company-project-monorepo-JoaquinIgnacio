@@ -1,6 +1,7 @@
 import type {
   ApiErrorPayload,
   CandidateQuery,
+  CandidateCreate,
   CandidateRecord,
   NotesResponse,
   PaginatedRecords,
@@ -136,4 +137,12 @@ export function getRecord(id: string): Promise<CandidateRecord> {
 
 export function getRecordNotes(id: string): Promise<NotesResponse> {
   return request<NotesResponse>(`/records/${encodeURIComponent(id)}/notes`);
+}
+
+export function createCandidate(candidate: CandidateCreate): Promise<CandidateRecord> {
+  return request<CandidateRecord>("/records", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(candidate),
+  });
 }

@@ -9,8 +9,8 @@ export default function Home() {
           Nexova Solutions · Operaciones de Selección
         </div>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">Talent Pipeline Tracker</h1>
-        <p className="mt-4 max-w-3xl text-base leading-7 text-slate-300 sm:text-lg">
-          Vista de consulta de candidaturas conectada a Talent Tracker API. La API es compartida entre contextos; se muestran todos los puestos devueltos, sin asignar una vacante artificial.
+        <p className="mt-4 max-w-3xl text-base leading-7 text-slate-200 sm:text-lg">
+          Acompañamos cada proceso de selección con información clara y actualizada para que el equipo de Nexova pueda centrarse en encontrar el mejor talento.
         </p>
       </header>
 
