@@ -45,30 +45,30 @@ El siguiente árbol es **un ejemplo conceptual** para una futura implementación
 
 ```text
 services/
-└── api/                              # Servicio FastAPI futuro
-    ├── README.md                    # Alcance, ejecución y decisiones del servicio
+└── api/                               # Servicio FastAPI futuro
+    ├── README.md                      # Alcance, ejecución y decisiones del servicio
     ├── app/
-    │   ├── main.py                  # Crea la aplicación y registra routers/middleware
+    │   ├── main.py                    # Crea la aplicación y registra routers/middleware
     │   ├── core/
-    │   │   ├── config.py             # Configuración tipada por entorno
-    │   │   └── dependencies.py       # Dependencias compartidas de aplicación
-    │   ├── recruitment/              # Dominio de selección
-    │   │   ├── router.py             # Operaciones HTTP del dominio
-    │   │   ├── schemas.py            # Entradas/salidas y validación API
-    │   │   ├── service.py            # Casos de uso y reglas de selección
-    │   │   ├── repository.py         # Puerto/contrato de acceso a datos
-    │   │   └── models.py             # Modelos de persistencia, si se elige ORM
-    │   ├── training/                 # Dominio de formación
+    │   │   ├── config.py               # Configuración tipada por entorno
+    │   │   └── dependencies.py         # Dependencias compartidas de aplicación
+    │   ├── recruitment/                # Dominio de selección
+    │   │   ├── router.py               # Operaciones HTTP del dominio
+    │   │   ├── schemas.py              # Entradas/salidas y validación API
+    │   │   ├── service.py              # Casos de uso y reglas de selección
+    │   │   ├── repository.py           # Puerto/contrato de acceso a datos
+    │   │   └── models.py               # Modelos de persistencia, si se elige ORM
+    │   ├── training/                   # Dominio de formación
     │   │   ├── router.py
     │   │   ├── schemas.py
     │   │   ├── service.py
     │   │   ├── repository.py
     │   │   └── models.py
-    │   ├── integrations/             # Adaptadores externos y clientes autorizados
-    │   │   ├── hubspot.py            # Solo tras verificar contrato y permisos
-    │   │   ├── zendesk.py            # Solo tras verificar contrato y permisos
-    │   │   └── google_workspace.py   # Solo tras verificar contrato y permisos
-    │   └── ...                       # Otros dominios si se priorizan
+    │   ├── integrations/               # Adaptadores externos y clientes autorizados
+    │   │   ├── hubspot.py              # Solo tras verificar contrato y permisos
+    │   │   ├── zendesk.py              # Solo tras verificar contrato y permisos
+    │   │   └── google_workspace.py     # Solo tras verificar contrato y permisos
+    │   └── ...                         # Otros dominios si se priorizan
     └── tests/
         ├── recruitment/              # Pruebas de casos de uso y contrato API
         └── training/
@@ -147,13 +147,15 @@ CORS debe configurarse según los orígenes realmente usados por cada entorno, p
 
 ## 9. Riesgos arquitectónicos y mitigaciones
 
-| Riesgo y causa                                                                                                                                             | Consecuencia posible                                                                                                         | Mitigación propuesta                                                                                                                                                                                                                                                                                                |
-| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Dependencias excesivas entre dominios:** módulos que leen o modifican directamente datos y reglas internas de otros dominios.                            | Cambios en selección podrían romper formación u otros consumidores; aumenta el acoplamiento y dificulta pruebas y evolución. | Definir límites y ownership por dominio; acceder a capacidades de otro módulo mediante interfaces/casos de uso explícitos; evitar una entidad o repositorio global que concentre reglas inconexas. Revisar dependencias en cambios de diseño.                                                                       |
-| **Exposición de CVs y datos personales:** falta de decisiones previas sobre acceso, respuesta API, almacenamiento o retención.                             | Acceso no autorizado, exposición de campos sensibles o conservación de datos más allá de lo permitido.                       | Antes de implementar, definir clasificación, finalidad, acceso mínimo, autorización por rol/relación, campos de respuesta, auditoría, retención y eliminación. Mantener control humano en decisiones de selección asistidas por IA hasta acordar salvaguardas. No usar datos personales reales en ejemplos o tests. |
-| **Integraciones heredadas sin contratos verificados:** se conocen nombres de sistemas, pero no sus APIs, versiones, permisos o calidad de datos.           | Integraciones inviables o frágiles, duplicación, pérdida/inconsistencia de datos y dependencia de supuestos.                 | Inventariar y validar cada interfaz con sus responsables; documentar contratos, errores, límites y estrategia de sincronización; encapsular cada integración en un adaptador; empezar solo por integraciones aprobadas y con pruebas de contrato.                                                                   |
-| **CORS y configuración inconsistente entre entornos:** URLs, puertos u orígenes cambian; comodines o credenciales se configuran sin distinguir el entorno. | El navegador bloquea solicitudes legítimas o se permite un origen más amplio de lo previsto.                                 | Mantener listas explícitas por entorno, probar preflight y solicitudes desde las URLs reales, revisar métodos/encabezados necesarios y tratar CORS por separado de autenticación/autorización. No usar secretos en configuración pública del frontend.                                                              |
-| **Semántica y calidad de indicadores no acordadas:** distintas áreas pueden interpretar de forma diferente estados, SLA o métricas.                        | Dashboards centralizados podrían presentar cifras inconsistentes y generar decisiones equivocadas.                           | Asignar responsables de cada indicador, definir fórmula, fuente, periodo y frescura antes de agregarlo; etiquetar datos no verificados y monitorizar fallos de ingesta.                                                                                                                                             |
+| Riesgo y causa                                                                                                                                             | Consecuencia posible                                                                                                         | Mitigación propuesta                                                                                                                                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Dependencias excesivas entre dominios:** módulos que leen o modifican directamente datos y reglas internas de otros dominios.                            | Cambios en selección podrían romper formación u otros consumidores; aumenta el acoplamiento y dificulta pruebas y evolución. | Definir límites y ownership por dominio; acceder a capacidades de otro módulo mediante interfaces/casos de uso explícitos; evitar una entidad o repositorio global que concentre reglas inconexas. Revisar dependencias en cambios de diseño.                  |
+| **Exposición de CVs y datos personales:** falta de decisiones previas sobre acceso, respuesta API, almacenamiento o retención.                             | Acceso no autorizado, exposición de campos sensibles o conservación de datos más allá de lo permitido.                       | Antes de implementar, definir clasificación, finalidad, acceso mínimo, autorización por rol/relación, campos de respuesta, auditoría, retención y eliminación. Mantener control humano en decisiones de selección asistidas por IA hasta acordar salvaguardas. |
+| **Integraciones heredadas sin contratos verificados:** se conocen nombres de sistemas, pero no sus APIs, versiones, permisos o calidad de datos.           | Integraciones inviables o frágiles, duplicación, pérdida/inconsistencia de datos y dependencia de supuestos.                 | Inventariar y validar cada interfaz con sus responsables; documentar contratos, errores, límites y estrategia de sincronización; encapsular cada integración en un adaptador; empezar solo por integraciones aprobadas y con pruebas de contrato.              |
+| **CORS y configuración inconsistente entre entornos:** URLs, puertos u orígenes cambian; comodines o credenciales se configuran sin distinguir el entorno. | El navegador bloquea solicitudes legítimas o se permite un origen más amplio de lo previsto.                                 | Mantener listas explícitas por entorno, probar preflight y solicitudes desde las URLs reales, revisar métodos/encabezados necesarios y tratar CORS por separado de autenticación/autorización. No usar secretos en configuración pública del frontend.         |
+| **Semántica y calidad de indicadores no acordadas:** distintas áreas pueden interpretar de forma diferente estados, SLA o métricas.                        | Dashboards centralizados podrían presentar cifras inconsistentes y generar decisiones equivocadas.                           | Asignar responsables de cada indicador, definir fórmula, fuente, periodo y frescura antes de agregarlo; etiquetar datos no verificados y monitorizar fallos de ingesta.                                                                                        |
+
+En ejemplos y pruebas, usar datos sintéticos o anonimizados; no incluir datos personales reales.
 
 ## 10. Decisiones pendientes y evolución
 
