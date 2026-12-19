@@ -1,6 +1,6 @@
 # API del analizador de incidencias de Nexova
 
-Adaptador FastAPI del paquete compartido `incidents_analysis`. El alcance se limita a analizar CSV de incidencias y exportar agregados; no es el backend empresarial futuro y esta etapa no incluye la interfaz `uis/backoffice`.
+Adaptador FastAPI del paquete compartido `incidents_analysis`. El alcance se limita a analizar CSV de incidencias y exportar agregados; no es el backend empresarial futuro. La interfaz complementaria se documenta en [`uis/backoffice/README.md`](../../uis/backoffice/README.md).
 
 ## Instalación y ejecución
 
@@ -78,6 +78,7 @@ Descarga `results.csv` con encabezado `Content-Disposition: attachment`, generad
 - `latest_analysis` protege lecturas/escrituras concurrentes dentro del proceso; solo se actualiza tras un análisis exitoso y una subida fallida mantiene el resultado anterior.
 - El estado es local al proceso, a una instancia, y no se comparte entre workers o réplicas. Reiniciar el proceso borra el resultado. Es una limitación de demostración, no almacenamiento durable ni diseño multiusuario de producción.
 - CORS permite solo orígenes locales explícitos (`localhost`/`127.0.0.1` en puertos 3000 y 5173), sin comodín. Los orígenes productivos deben aprobarse/configurarse deliberadamente antes del despliegue. CORS no reemplaza autenticación ni autorización.
+- Vite reenvía `/api` a la API local de forma predeterminada, así que el flujo de desarrollo del backoffice comparte origen y no requiere ampliar CORS. El uso directo desde navegador contra una API remota requiere aprobar explícitamente el origen exacto del frontend; no uses un comodín.
 
 ## Núcleo compartido y verificación local
 
