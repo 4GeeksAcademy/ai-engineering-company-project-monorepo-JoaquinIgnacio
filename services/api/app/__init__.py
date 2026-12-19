@@ -1,0 +1,1 @@
+"""Nexova incidents API application."""

@@ -1,3 +1,9 @@
+# Analizador de incidentes Nexova
+
+Entrega Nexova: núcleo reutilizable de análisis CSV en Python, adaptador FastAPI y backoffice React/TypeScript para revisar exclusivamente métricas agregadas. Arquitectura, ejecución, privacidad, limitaciones y resultados de referencia se describen en los README de [`incidents-analysis`](incidents-analysis/README.es.md), [`services/api`](services/api/README.es.md) y [`uis/backoffice`](uis/backoffice/README.md).
+
+Para una reproducción pública sin información personal, se incluye [`scripts/incidents-nexova.csv`](scripts/incidents-nexova.csv), un dataset de demostración **completamente sintético** que reproduce las distribuciones de referencia del briefing y no contiene correos ni datos de clientes reales. Ejecútalo con `python scripts/analyze.py scripts/incidents-nexova.csv`. El archivo original `incidents-analysis/incidents-nexova.csv` también reproduce esas distribuciones, pero es privado, está excluido de Git y no debe publicarse ni enviarse a servicios externos.
+
 # Proyecto de Compañía - Ingeniería de IA — Plantilla para estudiantes
 
 [![4Geeks Academy](https://img.shields.io/badge/4Geeks-Academy-blue)](https://4geeksacademy.com)

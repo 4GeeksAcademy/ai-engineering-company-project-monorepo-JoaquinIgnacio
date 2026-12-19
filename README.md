@@ -1,3 +1,10 @@
+# Nexova incident analyzer
+
+The reusable Python CSV analyzer is documented in [`incidents-analysis/README.md`](incidents-analysis/README.md). The FastAPI backend is documented in [`services/api/README.md`](services/api/README.md), and the aggregate incident-analysis UI is documented in [`uis/backoffice/README.md`](uis/backoffice/README.md).
+
+For a public-safe demo, use [`scripts/incidents-nexova.csv`](scripts/incidents-nexova.csv), a fully synthetic dataset that reproduces the briefing's reference distributions without real customer emails or personal data. Run it with `python scripts/analyze.py scripts/incidents-nexova.csv`. The original file `incidents-analysis/incidents-nexova.csv` reproduces the same distributions but contains private data, is Git-ignored, and must not be committed or sent to external services.
+La documentación en español está en [`incidents-analysis/README.es.md`](incidents-analysis/README.es.md).
+
 # AI Engineering Company Project — Student Template
 
 [![4Geeks Academy](https://img.shields.io/badge/4Geeks-Academy-blue)](https://4geeksacademy.com)
