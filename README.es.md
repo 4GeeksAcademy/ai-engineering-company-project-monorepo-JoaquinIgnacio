@@ -1,6 +1,8 @@
-# Analizador de incidentes Nexova (Fase 1)
+# Analizador de incidentes Nexova
 
-El núcleo reusable del analizador CSV Python está documentado en [`incidents-analysis/README.es.md`](incidents-analysis/README.es.md). El backend FastAPI de Etapa 3 está documentado en [`services/api/README.es.md`](services/api/README.es.md); el panel web sigue pendiente.
+Entrega Nexova: núcleo reutilizable de análisis CSV en Python, adaptador FastAPI y backoffice React/TypeScript para revisar exclusivamente métricas agregadas. Arquitectura, ejecución, privacidad, limitaciones y resultados de referencia se describen en los README de [`incidents-analysis`](incidents-analysis/README.es.md), [`services/api`](services/api/README.es.md) y [`uis/backoffice`](uis/backoffice/README.md).
+
+Para una reproducción pública sin información personal, se incluye [`scripts/nexova-demo-synthetic.csv`](scripts/nexova-demo-synthetic.csv), un dataset **completamente sintético** que reproduce las distribuciones del briefing. No es el archivo original. El CSV oficial `incidents-analysis/incidents-nexova.csv` es local, privado e ignorado por Git; no debe publicarse ni enviarse a servicios externos.
 
 # Proyecto de Compañía - Ingeniería de IA — Plantilla para estudiantes
 

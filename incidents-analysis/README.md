@@ -1,6 +1,6 @@
 # Nexova incident analyzer — Phase 1
 
-Phase 1 provides a command-line analyzer and a reusable Python core. Stage 3 adds a small FastAPI adapter that reuses the same parser, validation, aggregation, and exporter. The web backoffice remains out of scope.
+Phase 1 provides a command-line analyzer and a reusable Python core. Stage 3 adds a small FastAPI adapter that reuses the same parser, validation, aggregation, and exporter. Stage 4 adds a React/TypeScript backoffice over aggregate responses; see [`../uis/backoffice/README.md`](../uis/backoffice/README.md).
 
 For API installation, endpoints, response shape, local CORS policy, and the in-memory limitation, see [`../services/api/README.md`](../services/api/README.md).
 
@@ -13,6 +13,12 @@ python scripts/analyze.py incidents-analysis/incidents-nexova.csv
 ```
 
 The CLI prints aggregate counts and percentages, then asks whether to write `results.csv`. Choose `s` to export or `n` to skip. The same one-line response works with redirected stdin; end-of-file or an unexpected answer skips export safely. The generated file contains aggregate metrics only and is ignored by Git.
+
+For a shareable evaluation run, use [`../scripts/nexova-demo-synthetic.csv`](../scripts/nexova-demo-synthetic.csv), a completely synthetic dataset that reproduces the briefing's public distributions. It is not the official input and was not generated from its rows:
+
+```bash
+python scripts/analyze.py scripts/nexova-demo-synthetic.csv
+```
 
 ## CSV contract
 
@@ -57,4 +63,4 @@ Verified local official fixture summary (computed from the data, not hard-coded 
 - All 56 valid CLOSED records have scores; distribution 1:2, 2:5, 3:10, 4:22, 5:17; mean 3.84/5.
 - Percentages are category/status counts divided by 96 valid records and displayed to one decimal place.
 
-The actual local output is not evidence of a screenshot. Capture a real CLI screenshot separately if a visual artifact is required.
+The official local `incidents-analysis/incidents-nexova.csv` contains personal information; it stays ignored by Git and should only be processed locally. Never attach it to a PR or transmit it to an external service. Actual local output is not evidence of a screenshot. Capture the real CLI with the synthetic dataset if a visual artifact is required.

@@ -1,6 +1,6 @@
 # Analizador de incidentes Nexova — Fase 1
 
-La Fase 1 entrega un analizador CSV de línea de comandos y un núcleo reusable en Python. La Etapa 3 añade un adaptador FastAPI que reutiliza el mismo parser, validación, agregación y exportador. El panel web queda fuera del alcance.
+La Fase 1 entrega un analizador CSV de línea de comandos y un núcleo reusable en Python. La Etapa 3 añade un adaptador FastAPI que reutiliza el mismo parser, validación, agregación y exportador. La Etapa 4 añade un backoffice React/TypeScript que consume esos agregados; consulta [`uis/backoffice/README.md`](../uis/backoffice/README.md).
 
 Consulta [`../services/api/README.es.md`](../services/api/README.es.md) para instalación, endpoints, respuesta, CORS local y limitaciones del estado en memoria.
 
@@ -10,6 +10,12 @@ Desde la raíz del repositorio:
 
 ```bash
 python scripts/analyze.py incidents-analysis/incidents-nexova.csv
+```
+
+Para evaluación reproducible sin compartir el archivo privado, ejecuta el dataset público **completamente sintético** (no es una copia ni una transformación del original):
+
+```bash
+python scripts/analyze.py scripts/nexova-demo-synthetic.csv
 ```
 
 La CLI muestra agregados y pregunta si desea escribir `results.csv`. Responda `s` para exportar o `n` para omitir. Una respuesta redirigida por stdin también sirve; EOF o una respuesta inesperada omiten la exportación. El archivo generado contiene únicamente métricas agregadas y está excluido de Git.
@@ -57,4 +63,4 @@ Resumen verificado localmente contra el fixture oficial (calculado por el analiz
 - Los 56 tickets CLOSED válidos tienen puntaje; distribución 1:2, 2:5, 3:10, 4:22 y 5:17; promedio 3.84/5.
 - Porcentajes de categoría/estado calculados sobre los 96 registros válidos y mostrados con un decimal.
 
-La ejecución local no equivale a una captura de pantalla. Si se requiere un artefacto visual, debe capturarse la salida real de la CLI por separado.
+El CSV oficial local `incidents-analysis/incidents-nexova.csv` contiene información personal: permanece ignorado por Git y solo debe procesarse localmente. No lo adjuntes al PR ni lo envíes a servicios externos. La ejecución local no equivale a una captura de pantalla; si se requiere evidencia visual, captura la salida real de la CLI con el dataset sintético.

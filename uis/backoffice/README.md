@@ -16,7 +16,7 @@ Interfaz interna en español para cargar un CSV de incidencias Nexova y explorar
   ```bash
   cd uis/backoffice
   cp .env.example .env.local  # opcional; editar solo si se usa URL absoluta
-  npm install
+  npm ci --ignore-scripts --no-audit --no-fund --legacy-peer-deps
   npm run dev
   ```
 
@@ -51,3 +51,9 @@ npm run build
 ```
 
 Los tests usan agregados sintéticos y `fetch` simulado, nunca envían la fixture oficial.
+
+### Public-safe demo and screenshots
+
+Use `../../scripts/nexova-demo-synthetic.csv` for manual end-to-end or visual demonstrations. It contains only fictional companies, generic descriptions, and reserved `.invalid` email addresses; its 100 rows are generated synthetic examples matching the briefing's aggregate distribution. It is **not** the official CSV. To capture evidence, start the API and Vite as above, load this fixture in the UI, and capture the actual rendered results. Capture the CLI separately with `python scripts/analyze.py scripts/nexova-demo-synthetic.csv` and answer `n` at the export prompt. Review images for personal data before sharing. HTTP/API smoke tests do not count as browser screenshots.
+
+The clean npm install uses `--legacy-peer-deps` because the checked-in dependency graph includes a peer-dependency conflict that makes a plain `npm ci` fail with the current npm resolver. `--ignore-scripts` avoids dependency lifecycle scripts; the test, typecheck, and build commands are run explicitly afterward.
