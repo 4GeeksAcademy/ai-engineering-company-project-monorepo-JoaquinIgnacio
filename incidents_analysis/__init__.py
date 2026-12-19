@@ -8,6 +8,7 @@ from .analyzer import (
     export_summary_csv,
     format_summary,
     read_incidents_csv,
+    read_incidents_csv_stream,
 )
 
 __all__ = [
@@ -18,4 +19,5 @@ __all__ = [
     "export_summary_csv",
     "format_summary",
     "read_incidents_csv",
+    "read_incidents_csv_stream",
 ]

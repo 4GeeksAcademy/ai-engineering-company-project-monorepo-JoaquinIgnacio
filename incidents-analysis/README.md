@@ -1,6 +1,8 @@
 # Nexova incident analyzer — Phase 1
 
-Phase 1 provides a command-line analyzer and a reusable Python core. The same `incidents_analysis` package is intended to be imported by a future service layer; this phase deliberately does **not** add FastAPI or a web panel.
+Phase 1 provides a command-line analyzer and a reusable Python core. Stage 3 adds a small FastAPI adapter that reuses the same parser, validation, aggregation, and exporter. The web backoffice remains out of scope.
+
+For API installation, endpoints, response shape, local CORS policy, and the in-memory limitation, see [`../services/api/README.md`](../services/api/README.md).
 
 ## Run
 
@@ -38,10 +40,10 @@ The analysis result object intentionally stores only aggregate metrics. Console 
 
 ## Validation
 
-Run the test suite from the repository root:
+Run the existing core tests and the FastAPI contract tests from the repository root (after installing `requirements-api.txt` in an isolated environment):
 
 ```bash
-python -m unittest discover -s tests -v
+.venv/bin/python -m unittest tests.test_incidents_analysis services.api.tests.test_api -v
 ```
 
 The suite includes synthetic validation/error/export/privacy cases and an acceptance test against the official local 100-record fixture. The acceptance test skips when that private fixture is not present. The fixture itself is not required to run unit tests and must not be committed.

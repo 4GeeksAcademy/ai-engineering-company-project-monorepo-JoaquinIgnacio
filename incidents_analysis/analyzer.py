@@ -89,38 +89,43 @@ def read_incidents_csv(path: str | Path) -> list[dict[str, str]]:
         raise CsvInputError(f"Unable to open CSV file: {source.name}") from exc
 
     with handle:
-        reader = csv.reader(handle, delimiter=",", strict=True)
-        try:
-            headers = next(reader, None)
-        except (csv.Error, UnicodeDecodeError) as exc:
-            raise CsvInputError(
-                "CSV header is malformed or not valid UTF-8.") from exc
+        return read_incidents_csv_stream(handle)
 
-        if headers is None:
-            raise CsvInputError("CSV file is empty.")
-        if tuple(headers) != HEADERS:
-            raise CsvInputError(
-                "CSV headers do not match the nine required Nexova columns "
-                "in the documented order."
-            )
 
-        records: list[dict[str, str]] = []
-        try:
-            for row in reader:
-                row_number = reader.line_num
-                if len(row) != len(HEADERS):
-                    raise CsvInputError(
-                        f"Malformed CSV structure at line {row_number}: "
-                        "expected nine columns."
-                    )
-                records.append(dict(zip(HEADERS, row)))
-        except csv.Error as exc:
-            raise CsvInputError(
-                f"Malformed CSV structure near line {reader.line_num}."
-            ) from exc
-        except UnicodeDecodeError as exc:
-            raise CsvInputError("CSV file is not valid UTF-8.") from exc
+def read_incidents_csv_stream(stream: TextIO) -> list[dict[str, str]]:
+    """Parse and structurally validate CSV rows from a UTF-8 text stream."""
 
+    reader = csv.reader(stream, delimiter=",", strict=True)
+    try:
+        headers = next(reader, None)
+    except (csv.Error, UnicodeDecodeError) as exc:
+        raise CsvInputError(
+            "CSV header is malformed or not valid UTF-8.") from exc
+
+    if headers is None:
+        raise CsvInputError("CSV file is empty.")
+    if tuple(headers) != HEADERS:
+        raise CsvInputError(
+            "CSV headers do not match the nine required Nexova columns "
+            "in the documented order."
+        )
+
+    records: list[dict[str, str]] = []
+    try:
+        for row in reader:
+            row_number = reader.line_num
+            if len(row) != len(HEADERS):
+                raise CsvInputError(
+                    f"Malformed CSV structure at line {row_number}: "
+                    "expected nine columns."
+                )
+            records.append(dict(zip(HEADERS, row)))
+    except csv.Error as exc:
+        raise CsvInputError(
+            f"Malformed CSV structure near line {reader.line_num}."
+        ) from exc
+    except UnicodeDecodeError as exc:
+        raise CsvInputError("CSV file is not valid UTF-8.") from exc
     return records
 
 

@@ -1,6 +1,6 @@
 # Nexova incident analyzer (Phase 1)
 
-The Phase 1 Python CSV analyzer, input contract, privacy safeguards, test command, and verified local fixture metrics are documented in [`incidents-analysis/README.md`](incidents-analysis/README.md).
+The reusable Python CSV analyzer is documented in [`incidents-analysis/README.md`](incidents-analysis/README.md). The Stage 3 FastAPI backend is documented in [`services/api/README.md`](services/api/README.md); the web backoffice remains pending.
 La documentación en español está en [`incidents-analysis/README.es.md`](incidents-analysis/README.es.md).
 
 # AI Engineering Company Project — Student Template

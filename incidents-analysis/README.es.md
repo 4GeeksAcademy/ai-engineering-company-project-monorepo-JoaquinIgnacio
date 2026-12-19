@@ -1,6 +1,8 @@
 # Analizador de incidentes Nexova — Fase 1
 
-La Fase 1 entrega un analizador CSV de línea de comandos y un núcleo reusable en Python. El paquete `incidents_analysis` queda listo para reutilizarse desde una futura API; esta fase **no** implementa FastAPI ni panel web.
+La Fase 1 entrega un analizador CSV de línea de comandos y un núcleo reusable en Python. La Etapa 3 añade un adaptador FastAPI que reutiliza el mismo parser, validación, agregación y exportador. El panel web queda fuera del alcance.
+
+Consulta [`../services/api/README.es.md`](../services/api/README.es.md) para instalación, endpoints, respuesta, CORS local y limitaciones del estado en memoria.
 
 ## Ejecución
 
@@ -38,10 +40,10 @@ Los resultados en memoria contienen solo agregados. La consola, los errores de v
 
 ## Pruebas
 
-Desde la raíz:
+Desde la raíz (tras instalar `requirements-api.txt` en un entorno aislado):
 
 ```bash
-python -m unittest discover -s tests -v
+.venv/bin/python -m unittest tests.test_incidents_analysis services.api.tests.test_api -v
 ```
 
 La suite cubre validación, entradas mal formadas, exportación, privacidad y un test de aceptación contra el fixture local oficial de 100 registros. Si el fixture privado no está presente, ese test se omite; no se necesita para ejecutar las pruebas unitarias y no debe incluirse en el commit.
