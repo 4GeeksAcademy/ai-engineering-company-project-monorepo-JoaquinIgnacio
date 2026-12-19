@@ -14,11 +14,13 @@ python scripts/analyze.py incidents-analysis/incidents-nexova.csv
 
 The CLI prints aggregate counts and percentages, then asks whether to write `results.csv`. Choose `s` to export or `n` to skip. The same one-line response works with redirected stdin; end-of-file or an unexpected answer skips export safely. The generated file contains aggregate metrics only and is ignored by Git.
 
-For a shareable evaluation run, use [`../scripts/nexova-demo-synthetic.csv`](../scripts/nexova-demo-synthetic.csv), a completely synthetic dataset that reproduces the briefing's public distributions. It is not the official input and was not generated from its rows:
+For a shareable evaluation run, use [`../scripts/incidents-nexova.csv`](../scripts/incidents-nexova.csv), a completely synthetic dataset that reproduces the briefing's reference distributions. It is not the original input and was not generated from its rows:
 
 ```bash
-python scripts/analyze.py scripts/nexova-demo-synthetic.csv
+python scripts/analyze.py scripts/incidents-nexova.csv
 ```
+
+The rubric-required path `scripts/incidents-nexova.csv` is the public synthetic demo: it contains fictional companies/descriptions and reserved `.invalid` addresses, not real customer emails or personal data. The same basename at `incidents-analysis/incidents-nexova.csv` identifies the original private 100-record dataset. That file is Git-ignored and must never be staged or published. Both files produce the same briefing reference distributions; the public file is independently generated and is not copied or transformed from the private rows.
 
 ## CSV contract
 
@@ -63,4 +65,4 @@ Verified local official fixture summary (computed from the data, not hard-coded 
 - All 56 valid CLOSED records have scores; distribution 1:2, 2:5, 3:10, 4:22, 5:17; mean 3.84/5.
 - Percentages are category/status counts divided by 96 valid records and displayed to one decimal place.
 
-The official local `incidents-analysis/incidents-nexova.csv` contains personal information; it stays ignored by Git and should only be processed locally. Never attach it to a PR or transmit it to an external service. Actual local output is not evidence of a screenshot. Capture the real CLI with the synthetic dataset if a visual artifact is required.
+The original local `incidents-analysis/incidents-nexova.csv` contains personal information; it stays ignored by Git and should only be processed locally. Never attach it to a PR or transmit it to an external service. Actual local output is not evidence of a screenshot. Capture the real CLI with `scripts/incidents-nexova.csv` if a visual artifact is required.

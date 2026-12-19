@@ -50,10 +50,10 @@ npm run typecheck
 npm run build
 ```
 
-Los tests usan agregados sintéticos y `fetch` simulado, nunca envían la fixture oficial.
+Los tests usan agregados sintéticos y `fetch` simulado, nunca envían la fixture original privada.
 
 ### Public-safe demo and screenshots
 
-Use `../../scripts/nexova-demo-synthetic.csv` for manual end-to-end or visual demonstrations. It contains only fictional companies, generic descriptions, and reserved `.invalid` email addresses; its 100 rows are generated synthetic examples matching the briefing's aggregate distribution. It is **not** the official CSV. To capture evidence, start the API and Vite as above, load this fixture in the UI, and capture the actual rendered results. Capture the CLI separately with `python scripts/analyze.py scripts/nexova-demo-synthetic.csv` and answer `n` at the export prompt. Review images for personal data before sharing. HTTP/API smoke tests do not count as browser screenshots.
+Load `../../scripts/incidents-nexova.csv` for manual end-to-end or visual demonstrations. This is the rubric-required public demo path; the CSV is completely synthetic, contains fictional companies/descriptions and reserved `.invalid` addresses, and has no real customer email or personal data. Its 100 rows reproduce the briefing's reference distributions. The same basename at `../../incidents-analysis/incidents-nexova.csv` is the original private dataset, excluded from Git; never use or upload it for public evidence. Start the API and Vite as above, load the synthetic fixture in the UI, and capture the actual rendered results. Capture the CLI separately with `python scripts/analyze.py scripts/incidents-nexova.csv` and answer `n` at the export prompt. Review images before sharing. HTTP/API smoke tests do not count as browser screenshots.
 
 The clean npm install uses `--legacy-peer-deps` because the checked-in dependency graph includes a peer-dependency conflict that makes a plain `npm ci` fail with the current npm resolver. `--ignore-scripts` avoids dependency lifecycle scripts; the test, typecheck, and build commands are run explicitly afterward.

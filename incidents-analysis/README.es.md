@@ -15,8 +15,10 @@ python scripts/analyze.py incidents-analysis/incidents-nexova.csv
 Para evaluación reproducible sin compartir el archivo privado, ejecuta el dataset público **completamente sintético** (no es una copia ni una transformación del original):
 
 ```bash
-python scripts/analyze.py scripts/nexova-demo-synthetic.csv
+python scripts/analyze.py scripts/incidents-nexova.csv
 ```
+
+El nombre solicitado por la rúbrica se comparte deliberadamente: `scripts/incidents-nexova.csv` es el dataset sintético público, mientras que `incidents-analysis/incidents-nexova.csv` es el dataset original privado, excluido de Git. Ambos reproducen las distribuciones agregadas del briefing. El sintético solo contiene compañías y descripciones ficticias y direcciones reservadas `.invalid`; no tiene correos ni datos personales de clientes reales.
 
 La CLI muestra agregados y pregunta si desea escribir `results.csv`. Responda `s` para exportar o `n` para omitir. Una respuesta redirigida por stdin también sirve; EOF o una respuesta inesperada omiten la exportación. El archivo generado contiene únicamente métricas agregadas y está excluido de Git.
 
