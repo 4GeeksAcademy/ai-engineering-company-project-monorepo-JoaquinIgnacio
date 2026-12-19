@@ -1,3 +1,8 @@
+# Nexova incident analyzer (Phase 1)
+
+The Phase 1 Python CSV analyzer, input contract, privacy safeguards, test command, and verified local fixture metrics are documented in [`incidents-analysis/README.md`](incidents-analysis/README.md).
+La documentación en español está en [`incidents-analysis/README.es.md`](incidents-analysis/README.es.md).
+
 # AI Engineering Company Project — Student Template
 
 [![4Geeks Academy](https://img.shields.io/badge/4Geeks-Academy-blue)](https://4geeksacademy.com)

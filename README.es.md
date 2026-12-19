@@ -1,3 +1,7 @@
+# Analizador de incidentes Nexova (Fase 1)
+
+La implementación del analizador Python de Fase 1, su contrato de entrada, las salvaguardas de privacidad, el comando de pruebas y los resultados verificados están documentados en [`incidents-analysis/README.es.md`](incidents-analysis/README.es.md).
+
 # Proyecto de Compañía - Ingeniería de IA — Plantilla para estudiantes
 
 [![4Geeks Academy](https://img.shields.io/badge/4Geeks-Academy-blue)](https://4geeksacademy.com)
